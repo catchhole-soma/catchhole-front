@@ -53,7 +53,7 @@ for (const mode of ['denied', 'failure', 'missing', 'conflicting'] as const) {
     await page.getByRole('button', { name: '사용자 메뉴 열기' }).click();
     await expect(page.getByRole('menuitem', { name: '로그아웃' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: '사용량 충전' })).toHaveCount(0);
-    for (const path of ['/billing', '/billing/terms', '/billing/privacy']) {
+    for (const path of ['/billing', '/billing/history', '/billing/terms', '/billing/privacy']) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/works$/);
       await expect(page.getByRole('heading', { name: '충전권 선택' })).toHaveCount(0);
@@ -76,6 +76,50 @@ test('허용 회원은 메뉴로 진입해 서버의 구매조건과 두 약관�
   await page.goto('/billing/privacy');
   await expect(page.getByRole('row', { name: /^유료 구매·결제·사용량·환불/ })).toBeAttached();
   await expect(page.locator('[aria-label="법률 문서 게시 정보"]')).toHaveCount(0);
+});
+
+test('거래내역에서 서버 잔액과 개별 차감을 확인하고 이전 내역을 더 본다', async ({ page }) => {
+  await setup(page);
+  await page.route('**/payment-reviews/history*', route => {
+    const cursor = new URL(route.request().url()).searchParams.get('cursor');
+    const firstDebit = { id: '1', usedAt: '2026-12-04T14:30:00', description: '설정 추출', chargedTokens: '1250.5' };
+    const earlierDebit = { id: '2', usedAt: '2026-12-03T09:00:00', description: 'AI 대화', chargedTokens: '95' };
+    return route.fulfill({ json: success(cursor
+      ? { remainingTokens: '1620075.5', debits: [earlierDebit] }
+      : { remainingTokens: '1620075.5', debits: [firstDebit], nextCursor: 'earlier' }) });
+  });
+
+  await page.goto('/billing');
+  await page.getByRole('link', { name: '거래내역' }).click();
+  await expect(page).toHaveURL(/\/billing\/history$/);
+  await expect(page.getByRole('heading', { name: '거래내역' })).toBeVisible();
+  await expect(page.getByText('1,620,075.5 토큰', { exact: true })).toBeVisible();
+  await expect(page.getByText('유료 충전 내역은 결제 서비스가 연결되면 표시돼요.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /2026-12-04.*설정 추출.*−1,250.5/ })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 780 });
+  await expect(page.getByRole('row', { name: /설정 추출/ })).toBeVisible();
+  await expect.poll(() => page.locator('.payment-review').evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+  await expect(page.getByRole('row', { name: /AI 대화/ })).toHaveCount(0);
+  await page.getByRole('button', { name: '차감 내역 더 보기' }).click();
+  await expect(page.getByRole('row', { name: /설정 추출/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /2026-12-03.*AI 대화.*−95/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: '차감 내역 더 보기' })).toHaveCount(0);
+});
+
+test('거래내역 조회가 실패하면 잔액을 0으로 표시하지 않고 다시 시도할 수 있다', async ({ page }) => {
+  await setup(page);
+  let failed = true;
+  await page.route('**/payment-reviews/history*', route => {
+    if (failed) return route.fulfill({ status: 503, json: { success: false, data: null } });
+    return route.fulfill({ json: success({ remainingTokens: '0', debits: [] }) });
+  });
+  await page.goto('/billing/history');
+  await expect(page.getByText('거래내역을 불러오지 못했어요.')).toBeVisible();
+  await expect(page.getByText('0 토큰', { exact: true })).toHaveCount(0);
+  failed = false;
+  await page.getByRole('button', { name: '다시 시도' }).click();
+  await expect(page.getByText('0 토큰', { exact: true })).toBeVisible();
+  await expect(page.getByText('차감 내역이 없어요.')).toBeVisible();
 });
 
 test('메뉴 권한이 있어도 보호된 자료 API가 403이면 화면을 노출하지 않는다', async ({ page }) => {

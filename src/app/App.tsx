@@ -27,6 +27,7 @@ import { LegalDocumentPage } from './components/catchhole/LegalDocumentPage';
 import { AnalyticsPageView } from './components/analytics/AnalyticsPageView';
 import { FirstAnalysisCompletionReporter } from './components/analytics/FirstAnalysisCompletionReporter';
 import { AuthorizedPaymentReviewPage, AuthorizedPaymentReviewLegalPage, PaymentReviewRoute } from './components/catchhole/PaymentReviewRoute';
+import { PaymentReviewHistoryPage } from './components/catchhole/PaymentReviewHistoryPage';
 import { PAYMENT_REVIEW_ENABLED, PAYMENT_REVIEW_PREVIEW_PATH } from './lib/payment-review';
 
 const LocalPaymentReviewPreview = import.meta.env.DEV ? lazy(() => import('./components/catchhole/LocalPaymentReviewPreview')) : null;
@@ -252,6 +253,7 @@ function AppRoutes({ location }: { location: ReturnType<typeof useLocation> }) {
       <Route element={<PrivateRoute />}>
         {PAYMENT_REVIEW_ENABLED && <Route element={<PaymentReviewRoute />}>
           <Route path="/billing" element={<AuthorizedPaymentReviewPage />} />
+          <Route path="/billing/history" element={<PaymentReviewHistoryPage />} />
           <Route path="/billing/terms" element={<AuthorizedPaymentReviewLegalPage type="terms" />} />
           <Route path="/billing/privacy" element={<AuthorizedPaymentReviewLegalPage type="privacy" />} />
         </Route>}

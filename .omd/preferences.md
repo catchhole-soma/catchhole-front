@@ -850,3 +850,18 @@ Keep the current error-report draft structure and align its final visual design 
 ## 2026-11-10 — 큰 가계도도 먼저 인물 선택 (#416)
 
 사용자는 가족 관계가 200개를 넘으면 인물 관계도처럼 처음부터 인물을 선택하도록 요청했다. 전체 유효 가족 범위의 등록 인물을 직접 가족 인원순으로 검색·페이지 조회하고, 선택 뒤 기존 중심 가족 범위를 연다. 200개 이하는 기존 가계도를 유지한다. 이 결정은 초과 작품에서 임의의 200개 안의 인물을 자동 중심으로 고르던 최초 동작을 대체한다.
+
+## 2026-12-05T08:56:25.000Z — billing-history-button
+
+```omd-meta
+id: pref_mxa6hma6_ac32d9ad
+timestamp: 2026-12-05T08:56:25.000Z
+scope: components.button
+signal: user-correction
+confidence: explicit
+status: pending
+source_agent: codex
+source_context: "src/app/components/catchhole/PaymentReviewPage.tsx"
+```
+
+Make transaction history easy to find on the usage top-up page with a clearly visible button.

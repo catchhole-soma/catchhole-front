@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, Check, CreditCard } from 'lucide-react';
+import { ArrowLeft, Check, CreditCard, ReceiptText } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -89,7 +89,15 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
       </header>
       <main className="payment-review__main">
         <div className="payment-review__intro">
-          <h1>사용량 충전</h1>
+          <div className="payment-review__intro-row">
+            <h1>사용량 충전</h1>
+            {!localPreview && (
+              <Link className="payment-review__history-link" to="/billing/history">
+                <ReceiptText size={18} aria-hidden="true" />
+                거래내역
+              </Link>
+            )}
+          </div>
           <p>원고·설정집 분석부터 AI 대화까지, 모든 AI 기능에 함께 사용해요.</p>
         </div>
         <div className="payment-review__layout">
