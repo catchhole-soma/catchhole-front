@@ -11034,6 +11034,66 @@ export type PaymentReviewPageResponse = {
 /**
  * 공통 API 응답 Envelope
  */
+export type CommonResponsePaymentReviewHistoryResponse = {
+    /**
+     * 요청 처리 성공 여부
+     */
+    success?: boolean;
+    /**
+     * 응답 메시지
+     */
+    message?: string;
+    /**
+     * 성공 응답 데이터. 실패 응답에서는 null입니다.
+     */
+    data?: PaymentReviewHistoryResponse;
+    /**
+     * 에러 정보. 성공 응답에서는 null입니다.
+     */
+    error?: ErrorResponse;
+    /**
+     * 응답 생성 시각
+     */
+    timestamp?: string;
+};
+
+/**
+ * 캐치홀 토큰 차감 1건
+ */
+export type PaymentReviewDebit = {
+    id: string;
+    /**
+     * 이용 요청 시각. 운영에서는 한국 시간입니다.
+     */
+    usedAt: string;
+    /**
+     * 이용 항목 이름
+     */
+    description: string;
+    /**
+     * 확정 차감 토큰을 나타내는 양수인 십진 문자열
+     */
+    chargedTokens: string;
+};
+
+/**
+ * 심사 회원의 가용 잔액과 확정 차감 내역
+ */
+export type PaymentReviewHistoryResponse = {
+    /**
+     * 지금 사용할 수 있는 토큰을 나타내는 십진 문자열
+     */
+    remainingTokens: string;
+    debits: Array<PaymentReviewDebit>;
+    /**
+     * 이전 차감 내역 조회에 사용할 커서. 마지막 페이지에서는 제공하지 않습니다.
+     */
+    nextCursor?: string;
+};
+
+/**
+ * 공통 API 응답 Envelope
+ */
 export type CommonResponsePaymentReviewAccessResponse = {
     /**
      * 요청 처리 성공 여부
@@ -19093,6 +19153,44 @@ export type GetPaymentReviewPageResponses = {
 };
 
 export type GetPaymentReviewPageResponse = GetPaymentReviewPageResponses[keyof GetPaymentReviewPageResponses];
+
+export type GetPaymentReviewHistoryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * 이전 응답의 nextCursor
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/payment-reviews/history';
+};
+
+export type GetPaymentReviewHistoryErrors = {
+    /**
+     * 잘못된 커서
+     */
+    400: CommonErrorResponse;
+    /**
+     * 인증 실패
+     */
+    401: CommonErrorResponse;
+    /**
+     * 허용되지 않은 회원 또는 비활성 기능
+     */
+    403: CommonErrorResponse;
+};
+
+export type GetPaymentReviewHistoryError = GetPaymentReviewHistoryErrors[keyof GetPaymentReviewHistoryErrors];
+
+export type GetPaymentReviewHistoryResponses = {
+    /**
+     * 거래내역 조회 성공
+     */
+    200: CommonResponsePaymentReviewHistoryResponse;
+};
+
+export type GetPaymentReviewHistoryResponse = GetPaymentReviewHistoryResponses[keyof GetPaymentReviewHistoryResponses];
 
 export type GetPaymentReviewAccessData = {
     body?: never;

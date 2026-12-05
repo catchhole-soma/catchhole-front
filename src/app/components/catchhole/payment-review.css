@@ -4,7 +4,22 @@
 .payment-review__header > a { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; text-decoration: none; flex-shrink: 0; }
 .payment-review__main { max-width: 1128px; padding: 48px 24px 32px; margin: 0 auto; }
 .payment-review__intro h1 { margin: 10px 0; font-size: clamp(25px, 3vw, 34px); font-weight: 750; letter-spacing: -1px; line-height: 1.35; color: var(--ch-ink); }
+.payment-review__intro-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .payment-review__intro p { color: var(--ch-text-muted); line-height: 1.7; }
+.payment-review a.payment-review__history-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background: var(--ch-primary-ink);
+  color: var(--ch-primary-contrast);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.payment-review__history-link:hover { background: var(--ch-primary-hover); }
 .payment-review__layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; gap: 32px; margin-top: 32px; }
 .payment-review h2 { color: var(--ch-ink); font-size: 18px; font-weight: 700; margin: 0 0 18px; }
 .payment-review fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -64,3 +79,19 @@
   .payment-review__conditions dl > div { grid-template-columns: 1fr; gap: 2px; }
   .payment-review__checkout { padding: 20px; }
 }
+
+.payment-review__history-balance {
+  margin-top: 24px;
+  padding: 20px 24px;
+  border: 1px solid var(--ch-border);
+  border-radius: 16px;
+  background: var(--ch-surface);
+}
+.payment-review__history-balance h2 { margin-bottom: 4px; }
+.payment-review__history-balance strong { color: var(--ch-ink); font-size: 26px; overflow-wrap: anywhere; }
+.payment-review__history-section { margin-top: 28px; }
+.payment-review__history-section p { color: var(--ch-text-muted); line-height: 1.65; }
+.payment-review__history-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
+.payment-review__history-table :is(th, td) { padding: 12px 8px; border-bottom: 1px solid var(--ch-border); text-align: left; overflow-wrap: anywhere; }
+.payment-review__history-table th { color: var(--ch-ink); }
+.payment-review__history-table :is(th, td):last-child { text-align: right; font-variant-numeric: tabular-nums; }
