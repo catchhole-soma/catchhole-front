@@ -3618,6 +3618,74 @@ export type PrivateImageVaultResponse = {
     keyCheck?: string;
 };
 
+export type PaymentTopUpRequest = {
+    productId: string;
+};
+
+/**
+ * 공통 API 응답 Envelope
+ */
+export type CommonResponsePaymentTopUpOrderResponse = {
+    /**
+     * 요청 처리 성공 여부
+     */
+    success?: boolean;
+    /**
+     * 응답 메시지
+     */
+    message?: string;
+    /**
+     * 성공 응답 데이터. 실패 응답에서는 null입니다.
+     */
+    data?: PaymentTopUpOrderResponse;
+    /**
+     * 에러 정보. 성공 응답에서는 null입니다.
+     */
+    error?: ErrorResponse;
+    /**
+     * 응답 생성 시각
+     */
+    timestamp?: string;
+};
+
+export type PaymentTopUpOrderResponse = {
+    paymentId: string;
+    storeId: string;
+    channelKey: string;
+    orderName: string;
+    amount: number;
+};
+
+/**
+ * 공통 API 응답 Envelope
+ */
+export type CommonResponsePaymentTopUpConfirmResponse = {
+    /**
+     * 요청 처리 성공 여부
+     */
+    success?: boolean;
+    /**
+     * 응답 메시지
+     */
+    message?: string;
+    /**
+     * 성공 응답 데이터. 실패 응답에서는 null입니다.
+     */
+    data?: PaymentTopUpConfirmResponse;
+    /**
+     * 에러 정보. 성공 응답에서는 null입니다.
+     */
+    error?: ErrorResponse;
+    /**
+     * 응답 생성 시각
+     */
+    timestamp?: string;
+};
+
+export type PaymentTopUpConfirmResponse = {
+    credited: boolean;
+};
+
 /**
  * 공통 API 응답 Envelope
  */
@@ -11029,6 +11097,10 @@ export type PaymentReviewPageResponse = {
      * 심사 상품에 적용할 개인정보처리방침 Markdown 원문
      */
     privacy: string;
+    /**
+     * 사용량 지급과 연결된 실연동 주문을 서버에서 발급할지 여부
+     */
+    verifiedCheckout?: boolean;
 };
 
 /**
@@ -11088,6 +11160,47 @@ export type PaymentReviewHistoryResponse = {
     /**
      * 이전 차감 내역 조회에 사용할 커서. 마지막 페이지에서는 제공하지 않습니다.
      */
+    nextCursor?: string;
+};
+
+/**
+ * 공통 API 응답 Envelope
+ */
+export type CommonResponsePaymentTopUpHistoryResponse = {
+    /**
+     * 요청 처리 성공 여부
+     */
+    success?: boolean;
+    /**
+     * 응답 메시지
+     */
+    message?: string;
+    /**
+     * 성공 응답 데이터. 실패 응답에서는 null입니다.
+     */
+    data?: PaymentTopUpHistoryResponse;
+    /**
+     * 에러 정보. 성공 응답에서는 null입니다.
+     */
+    error?: ErrorResponse;
+    /**
+     * 응답 생성 시각
+     */
+    timestamp?: string;
+};
+
+export type PaymentReviewTopUp = {
+    paymentId: string;
+    paidAt: string;
+    expiresAt: string;
+    productName: string;
+    amount: number;
+    creditedTokens: string;
+    expiredTokens: string;
+};
+
+export type PaymentTopUpHistoryResponse = {
+    topUps: Array<PaymentReviewTopUp>;
     nextCursor?: string;
 };
 
@@ -13912,6 +14025,40 @@ export type CreatePrivateImageVaultResponses = {
 };
 
 export type CreatePrivateImageVaultResponse = CreatePrivateImageVaultResponses[keyof CreatePrivateImageVaultResponses];
+
+export type CreatePaymentReviewTopUpData = {
+    body: PaymentTopUpRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payment-reviews/top-ups';
+};
+
+export type CreatePaymentReviewTopUpResponses = {
+    /**
+     * OK
+     */
+    200: CommonResponsePaymentTopUpOrderResponse;
+};
+
+export type CreatePaymentReviewTopUpResponse = CreatePaymentReviewTopUpResponses[keyof CreatePaymentReviewTopUpResponses];
+
+export type ConfirmPaymentReviewTopUpData = {
+    body?: never;
+    path: {
+        paymentId: string;
+    };
+    query?: never;
+    url: '/api/v1/payment-reviews/top-ups/{paymentId}/confirm';
+};
+
+export type ConfirmPaymentReviewTopUpResponses = {
+    /**
+     * OK
+     */
+    200: CommonResponsePaymentTopUpConfirmResponse;
+};
+
+export type ConfirmPaymentReviewTopUpResponse = ConfirmPaymentReviewTopUpResponses[keyof ConfirmPaymentReviewTopUpResponses];
 
 export type ClaimMyFirstAnalysisCompletionReportData = {
     body?: never;
@@ -19191,6 +19338,24 @@ export type GetPaymentReviewHistoryResponses = {
 };
 
 export type GetPaymentReviewHistoryResponse = GetPaymentReviewHistoryResponses[keyof GetPaymentReviewHistoryResponses];
+
+export type GetPaymentReviewTopUpsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        cursor?: string;
+    };
+    url: '/api/v1/payment-reviews/history/top-ups';
+};
+
+export type GetPaymentReviewTopUpsResponses = {
+    /**
+     * OK
+     */
+    200: CommonResponsePaymentTopUpHistoryResponse;
+};
+
+export type GetPaymentReviewTopUpsResponse = GetPaymentReviewTopUpsResponses[keyof GetPaymentReviewTopUpsResponses];
 
 export type GetPaymentReviewAccessData = {
     body?: never;

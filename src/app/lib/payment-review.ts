@@ -1,6 +1,7 @@
 import type { PaymentRequest } from '@portone/browser-sdk/v2';
+import type { PaymentTopUpOrderResponse } from '../api/generated/types.gen';
 
-// This is a checkout preview, not an entitlement or server-authoritative price list.
+// Visible catalog. Verified checkout uses the values persisted by the order API.
 // Episode ranges are product estimates, not measured bounds or guaranteed analysis counts.
 export const TOP_UP_PRODUCTS = [
   { id: 'basic', name: '기본 충전권', amount: 2900, quantity: '400만 캐치홀 토큰', estimatedEpisodes: '15~30', multiplier: 1 },
@@ -23,16 +24,16 @@ export function createReviewPaymentRequest(
   customer: { fullName: string; phoneNumber: string; email: string },
   returnPath: string,
   config: { storeId: string; channelKey: string; ready?: boolean },
+  order?: PaymentTopUpOrderResponse,
 ): PaymentRequest {
-  const { storeId, channelKey, ready } = config;
-  if (!ready) throw new Error('Test channel is not configured');
+  if (!order && !config.ready) throw new Error('Test channel is not configured');
   return {
-    storeId,
-    channelKey,
+    storeId: order?.storeId ?? config.storeId,
+    channelKey: order?.channelKey ?? config.channelKey,
     // Inicis oid accepts at most 40 ASCII characters (7 + 32 = 39).
-    paymentId: `review-${crypto.randomUUID().replace(/-/g, '')}`,
-    orderName: `캐치홀 ${product.name} (${product.quantity})`,
-    totalAmount: product.amount,
+    paymentId: order?.paymentId ?? `review-${crypto.randomUUID().replace(/-/g, '')}`,
+    orderName: order?.orderName ?? `캐치홀 ${product.name} (${product.quantity})`,
+    totalAmount: order?.amount ?? product.amount,
     currency: 'KRW',
     payMethod: 'CARD',
     customer,
@@ -40,6 +41,7 @@ export function createReviewPaymentRequest(
     forceRedirect: true,
     productType: 'DIGITAL',
     offerPeriod: { interval: '12m' },
+    card: order ? { useInstallment: false, installment: { monthOption: { fixedMonth: 1 } } } : undefined,
     bypass: { inicis_v2: { acceptmethod: ['noeasypay'], P_RESERVED: ['noeasypay=Y'] } },
   };
 }
