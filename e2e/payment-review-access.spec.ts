@@ -25,6 +25,7 @@ async function setup(page: Page, mode: 'allowed' | 'denied' | 'failure' | 'missi
       return route.fulfill({ json: success(mode === 'missing' ? {} : { allowed: mode === 'allowed' }) });
     }
     if (path.endsWith('/payment-reviews/page')) return route.fulfill({ json: success(pageData) });
+    if (path.endsWith('/payment-reviews/history/top-ups')) return route.fulfill({ json: success({ topUps: [] }) });
     return route.fulfill({ json: success([]) });
   });
 }
@@ -78,8 +79,31 @@ test('허용 회원은 메뉴로 진입해 서버의 구매조건과 두 약관�
   await expect(page.locator('[aria-label="법률 문서 게시 정보"]')).toHaveCount(0);
 });
 
-test('거래내역에서 서버 잔액과 개별 차감을 확인하고 이전 내역을 더 본다', async ({ page }) => {
+test('거래내역에서 서버 잔액·충전·차감·소멸을 확인하고 이전 내역을 더 본다', async ({ page }) => {
   await setup(page);
+  await page.route('**/payment-reviews/history/top-ups**', route => {
+    const cursor = new URL(route.request().url()).searchParams.get('cursor');
+    const purchase = {
+      paymentId: 'review-0123456789abcdef0123456789abcdef',
+      productName: '기본 충전권',
+      paidAt: '2026-12-02T10:00:00',
+      expiresAt: '2027-12-02T10:00:00',
+      amount: 2900,
+      creditedTokens: '4000000',
+      expiredTokens: '0',
+    };
+    return route.fulfill({ json: success(cursor
+      ? { topUps: [{
+        ...purchase,
+        paymentId: 'review-11111111111111111111111111111111',
+        productName: '더블 충전권',
+        expiresAt: '2026-12-01T10:00:00',
+        amount: 4900,
+        creditedTokens: '8000000',
+        expiredTokens: '100000',
+      }] }
+      : { topUps: [purchase], nextCursor: 'older' }) });
+  });
   await page.route('**/payment-reviews/history*', route => {
     const cursor = new URL(route.request().url()).searchParams.get('cursor');
     const firstDebit = { id: '1', usedAt: '2026-12-04T14:30:00', description: '설정 추출', chargedTokens: '1250.5' };
@@ -94,16 +118,60 @@ test('거래내역에서 서버 잔액과 개별 차감을 확인하고 이전 �
   await expect(page).toHaveURL(/\/billing\/history$/);
   await expect(page.getByRole('heading', { name: '거래내역' })).toBeVisible();
   await expect(page.getByText('1,620,075.5 토큰', { exact: true })).toBeVisible();
-  await expect(page.getByText('유료 충전 내역은 결제 서비스가 연결되면 표시돼요.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /2026-12-02.*기본 충전권.*2,900.*4,000,000/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /2026-12-04.*설정 추출.*−1,250.5/ })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 780 });
   await expect(page.getByRole('row', { name: /설정 추출/ })).toBeVisible();
   await expect.poll(() => page.locator('.payment-review').evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+  await page.getByRole('button', { name: '충전 내역 더 보기' }).click();
+  await expect(page.getByText('미사용 100,000 토큰 소멸')).toBeVisible();
+  await expect(page.getByRole('button', { name: '충전 내역 더 보기' })).toHaveCount(0);
   await expect(page.getByRole('row', { name: /AI 대화/ })).toHaveCount(0);
   await page.getByRole('button', { name: '차감 내역 더 보기' }).click();
   await expect(page.getByRole('row', { name: /설정 추출/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /2026-12-03.*AI 대화.*−95/ })).toBeVisible();
   await expect(page.getByRole('button', { name: '차감 내역 더 보기' })).toHaveCount(0);
+});
+
+test('실결제 모드에서는 서버 주문으로 열고 승인 확인을 받은 뒤에만 충전을 알린다', async ({ page }) => {
+  await setup(page);
+  const paymentId = 'review-0123456789abcdef0123456789abcdef';
+  await page.route('**/payment-reviews/page', route => route.fulfill({
+    json: success({ ...pageData, ready: false, verifiedCheckout: true }),
+  }));
+  await page.route('**/payment-reviews/top-ups', route => {
+    expect(route.request().postDataJSON()).toEqual({ productId: 'basic' });
+    return route.fulfill({ json: success({
+      paymentId, storeId: 'store-from-order', channelKey: 'channel-key-from-order',
+      orderName: '캐치홀 기본 충전권', amount: 2900,
+    }) });
+  });
+  let confirmations = 0;
+  await page.route(`**/payment-reviews/top-ups/${paymentId}/confirm`, route => {
+    expect(route.request().method()).toBe('POST');
+    return route.fulfill({ json: success({ credited: ++confirmations > 1 }) });
+  });
+  const requests: Record<string, unknown>[] = [];
+  await page.exposeFunction('recordCheckout', (request: Record<string, unknown>) => requests.push(request));
+  await page.addInitScript(() => {
+    Object.assign(window, { PortOne: { requestPayment: async (request: unknown) => {
+      await (window as unknown as { recordCheckout: (value: unknown) => Promise<void> }).recordCheckout(request);
+      return {};
+    } } });
+  });
+  await page.goto('/billing');
+  await fillBuyer(page);
+  await page.getByRole('button', { name: '결제창 열기' }).click();
+  await expect(page.getByText('아직 충전을 확인하지 못했어요.', { exact: false })).toBeVisible();
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({
+    paymentId, storeId: 'store-from-order', channelKey: 'channel-key-from-order',
+    orderName: '캐치홀 기본 충전권', totalAmount: 2900, payMethod: 'CARD',
+  });
+  await expect(page.getByRole('button', { name: '결제창 열기' })).toBeDisabled();
+  await expect(page.getByText('충전이 완료됐어요.', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '결제 결과 다시 확인' }).click();
+  await expect(page.getByText('충전이 완료됐어요.', { exact: true })).toBeVisible();
 });
 
 test('거래내역 조회가 실패하면 잔액을 0으로 표시하지 않고 다시 시도할 수 있다', async ({ page }) => {

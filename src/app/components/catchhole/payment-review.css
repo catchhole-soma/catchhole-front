@@ -94,4 +94,6 @@
 .payment-review__history-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
 .payment-review__history-table :is(th, td) { padding: 12px 8px; border-bottom: 1px solid var(--ch-border); text-align: left; overflow-wrap: anywhere; }
 .payment-review__history-table th { color: var(--ch-ink); }
+.payment-review__history-expiry { display: block; margin-top: 4px; color: var(--ch-text-muted); line-height: 1.4; }
+.payment-review__history-expiry span { display: block; }
 .payment-review__history-table :is(th, td):last-child { text-align: right; font-variant-numeric: tabular-nums; }

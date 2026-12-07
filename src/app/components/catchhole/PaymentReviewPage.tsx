@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Check, CreditCard, ReceiptText } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import ReactMarkdown from 'react-markdown';
@@ -8,13 +9,14 @@ import { BusinessInfo } from './BusinessInfo';
 import {
   TOP_UP_PRODUCTS, PAYMENT_REVIEW_PREVIEW_PATH, createReviewPaymentRequest, reviewResultMessage,
 } from '../../lib/payment-review';
-import type { PaymentReviewPageResponse } from '../../api/generated/types.gen';
-import { getPaymentReviewPage } from '../../api/generated/sdk.gen';
-import { privateImageSessionEpoch } from '../../lib/private-image-session';
+import type { PaymentReviewPageResponse, PaymentTopUpOrderResponse } from '../../api/generated/types.gen';
+import { confirmPaymentReviewTopUp, createPaymentReviewTopUp, getPaymentReviewPage } from '../../api/generated/sdk.gen';
+import { privateImageSessionEpoch, usePrivateImageSession } from '../../lib/private-image-session';
 import './payment-review.css';
 
 export function PaymentReviewPage({ localPreview = false, review }: { localPreview?: boolean; review: PaymentReviewPageResponse }) {
   const location = useLocation();
+  const epoch = usePrivateImageSession();
   const [params, setParams] = useSearchParams();
   const product = TOP_UP_PRODUCTS.find(item => item.id === params.get('product')) ?? TOP_UP_PRODUCTS[0];
   const [confirmedProduct, setConfirmedProduct] = useState<string | null>(null);
@@ -24,15 +26,42 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
   const openingRef = useRef(false);
   const checkoutRequestRef = useRef<AbortController | null>(null);
   useEffect(() => () => checkoutRequestRef.current?.abort(), []);
-  const config = review;
   const purchaseConditions = review.purchaseConditions;
   const confirmed = confirmedProduct === product.id;
+  const checkoutAvailable = review.ready || review.verifiedCheckout === true;
   const returned = params.has('paymentId') || params.has('code');
-  const resultMessage = message || (returned ? reviewResultMessage(params.get('code'), params.get('message')) : '');
+  const returnPaymentId = params.get('paymentId') ?? '';
+  const verifyReturn = !localPreview && review.verifiedCheckout === true
+    && !params.has('code') && /^review-[0-9a-f]{32}$/.test(returnPaymentId);
+  const confirmation = useQuery({
+    queryKey: ['payment-review-confirmation', epoch, returnPaymentId],
+    enabled: verifyReturn,
+    queryFn: async ({ signal }) => {
+      const { data } = await confirmPaymentReviewTopUp({
+        path: { paymentId: returnPaymentId },
+        cache: 'no-store',
+        signal,
+      });
+      if (data?.success !== true || !data.data) throw new Error('결제 승인 확인에 실패했습니다.');
+      return data.data.credited;
+    },
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const awaitingConfirmation = verifyReturn && confirmation.data !== true;
+  let resultMessage = message;
+  if (verifyReturn) {
+    if (confirmation.data === true) resultMessage = '충전이 완료됐어요.';
+    else if (confirmation.isFetching) resultMessage = '결제 승인과 토큰 충전을 확인하고 있어요.';
+    else resultMessage = '아직 충전을 확인하지 못했어요. 결제 결과를 다시 확인해 주세요.';
+  } else if (!message && returned) {
+    resultMessage = reviewResultMessage(params.get('code'), params.get('message'));
+  }
 
   const openCheckout = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (openingRef.current || reloadRequired || !confirmed || !config.ready) return;
+    if (openingRef.current || reloadRequired || !confirmed || !checkoutAvailable || awaitingConfirmation) return;
     const data = new FormData(event.currentTarget);
     const customer = {
       fullName: String(data.get('fullName') ?? '').trim(),
@@ -60,14 +89,28 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
         : (await getPaymentReviewPage({ cache: 'no-store', signal: controller.signal })).data;
       if (!isCurrent()) return;
       const latest = result?.success === true ? result.data : undefined;
-      if (!latest?.ready) throw new Error('Payment review access is unavailable');
+      if (!latest || (!latest.ready && latest.verifiedCheckout !== true)
+        || (latest.verifiedCheckout === true) !== (review.verifiedCheckout === true)) {
+        throw new Error('Payment review access is unavailable');
+      }
       const { requestPayment } = await import('@portone/browser-sdk/v2');
       if (!isCurrent()) return;
+      let order: PaymentTopUpOrderResponse | undefined;
+      if (!localPreview && latest.verifiedCheckout === true) {
+        const { data: placed } = await createPaymentReviewTopUp({
+          body: { productId: product.id },
+          signal: controller.signal,
+        });
+        if (!isCurrent()) return;
+        if (placed?.success !== true || !placed.data) throw new Error('결제 주문 생성에 실패했습니다.');
+        order = placed.data;
+      }
       const response = await requestPayment(createReviewPaymentRequest(
-        product, customer, `${location.pathname}?product=${product.id}`, latest,
+        product, customer, `${location.pathname}?product=${product.id}`, latest, order,
       ));
       if (!isCurrent()) return;
-      if (response) setMessage(reviewResultMessage(response.code, response.message));
+      if (order && !response?.code) setParams({ product: product.id, paymentId: order.paymentId }, { replace: true });
+      else if (response) setMessage(reviewResultMessage(response.code, response.message));
       else setMessage('결제창을 닫았어요. 사용량은 충전되지 않았어요.');
     } catch {
       if (!isCurrent()) return;
@@ -128,9 +171,9 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
                 <div><dt>사용 범위</dt><dd>원고 분석·재분석·설정집 분석·AI 대화 등 모든 AI 기능에서 함께 사용해요.</dd></div>
                 <div><dt>차감 기준</dt><dd>이용한 AI 사용량만큼 캐치홀 토큰을 차감해요. 재분석·AI 대화도 같은 잔액에서 사용해요.</dd></div>
                 <div><dt>사용 순서</dt><dd>무료 사용량을 먼저 쓰고, 유료분은 먼저 만료되는 구매분부터 사용해요.</dd></div>
-                <div><dt>사용기간</dt><dd>각 구매분은 구매 후 12개월 동안 사용해요.</dd></div>
-                <div><dt>환불</dt><dd>미사용은 전액, 일부 사용은 남은 유료 사용량의 비율만큼 수수료 없이 환불해요.</dd></div>
-                <div><dt>만료·서비스 종료</dt><dd>남은 유료 사용량에 해당하는 금액을 자동 환불해요.</dd></div>
+                <div><dt>사용기간</dt><dd>결제일로부터 12개월 동안 사용할 수 있고, 기간이 끝나면 미사용 토큰은 소멸해요.</dd></div>
+                <div><dt>환불</dt><dd>미사용은 전액, 일부 사용은 남은 유료 사용량에 비례해 수수료 없이 환불해요. 환불은 결제에 사용한 카드의 원결제 취소로만 처리해요.</dd></div>
+                <div><dt>서비스 종료</dt><dd>남은 유료 사용량에 해당하는 금액을 자동 환불해요.</dd></div>
               </dl>
               <details>
                 <summary>구매조건 전체 보기</summary>
@@ -153,9 +196,14 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
                 <label>연락처<input name="phoneNumber" type="tel" autoComplete="tel" inputMode="tel" required pattern={'[0-9\\s\\-]{9,14}'} maxLength={14} placeholder="010-1234-5678" /></label>
                 <label className="payment-review__consent"><input type="checkbox" checked={confirmed} onChange={event => setConfirmedProduct(event.target.checked ? product.id : null)} /> <span>상품 내용과 사용기간·환불 조건을 확인했어요.</span></label>
               </fieldset>
-              <button className="payment-review__pay" disabled={opening || reloadRequired || !confirmed || !config.ready} type="submit">{opening ? '결제창 여는 중…' : '결제창 열기'}</button>
-              {!config.ready && <p className="payment-review__status" role="status">결제 서비스를 준비하고 있어요.</p>}
+              <button className="payment-review__pay" disabled={opening || reloadRequired || !confirmed || !checkoutAvailable || awaitingConfirmation} type="submit">{opening ? '결제창 여는 중…' : '결제창 열기'}</button>
+              {!checkoutAvailable && <p className="payment-review__status" role="status">결제 서비스를 준비하고 있어요.</p>}
               {resultMessage && <p className="payment-review__status" role="status" aria-live="polite">{resultMessage}</p>}
+              {awaitingConfirmation && !confirmation.isFetching && (
+                <button className="payment-review__reload" type="button" onClick={() => void confirmation.refetch()}>
+                  결제 결과 다시 확인
+                </button>
+              )}
               {reloadRequired && <button className="payment-review__reload" type="button" onClick={() => window.location.reload()}>화면 새로고침</button>}
             </form>
           </section>

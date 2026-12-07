@@ -1,8 +1,8 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router';
-import { getPaymentReviewHistoryQueryKey } from '../../api/generated/@tanstack/react-query.gen';
-import { getPaymentReviewHistory } from '../../api/generated/sdk.gen';
+import { getPaymentReviewHistoryQueryKey, getPaymentReviewTopUpsQueryKey } from '../../api/generated/@tanstack/react-query.gen';
+import { getPaymentReviewHistory, getPaymentReviewTopUps } from '../../api/generated/sdk.gen';
 import { usePrivateImageSession } from '../../lib/private-image-session';
 import { BusinessInfo } from './BusinessInfo';
 import { ProductBrand } from './ui-v2/ProductBrand';
@@ -12,6 +12,10 @@ function formatTokens(value: string) {
   const [whole, fraction] = value.split('.');
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return fraction ? `${grouped}.${fraction}` : grouped;
+}
+
+function HistoryTime({ value }: { value: string }) {
+  return <time dateTime={value}>{value.slice(0, 16).replace('T', ' ')}</time>;
 }
 
 export function PaymentReviewHistoryPage() {
@@ -31,9 +35,25 @@ export function PaymentReviewHistoryPage() {
     gcTime: 0,
     retry: false,
   });
+  const topUps = useInfiniteQuery({
+    queryKey: [{ ...getPaymentReviewTopUpsQueryKey()[0], tags: [`payment-review-top-ups:${epoch}`] }],
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam, signal }) => {
+      const { data } = await getPaymentReviewTopUps({
+        query: pageParam ? { cursor: pageParam } : undefined,
+        signal,
+      });
+      if (data?.success !== true || !data.data) throw new Error('충전 내역 조회에 실패했습니다.');
+      return data.data;
+    },
+    getNextPageParam: page => page.nextCursor ?? undefined,
+    gcTime: 0,
+    retry: false,
+  });
   const pages = history.data?.pages;
   const balance = pages?.[pages.length - 1]?.remainingTokens;
   const debits = pages?.flatMap(page => page.debits) ?? [];
+  const purchases = topUps.data?.pages.flatMap(page => page.topUps) ?? [];
 
   return (
     <div className="payment-review theme-v2">
@@ -58,7 +78,47 @@ export function PaymentReviewHistoryPage() {
         )}
         <section className="payment-review__history-section" aria-labelledby="history-top-ups-title">
           <h2 id="history-top-ups-title">충전 내역</h2>
-          <p>유료 충전 내역은 결제 서비스가 연결되면 표시돼요.</p>
+          {topUps.isPending && <p role="status">충전 내역을 불러오고 있어요.</p>}
+          {!topUps.data && topUps.isError && (
+            <div>
+              <p role="status">충전 내역을 불러오지 못했어요.</p>
+              <button type="button" className="payment-review__reload" onClick={() => void topUps.refetch()}>
+                충전 내역 다시 시도
+              </button>
+            </div>
+          )}
+          {topUps.data && (purchases.length === 0 ? <p>충전 내역이 없어요.</p> : (
+            <table className="payment-review__history-table">
+              <thead>
+                <tr><th scope="col">충전 일시</th><th scope="col">상품</th><th scope="col">결제 금액</th><th scope="col">충전량</th></tr>
+              </thead>
+              <tbody>
+                {purchases.map(purchase => (
+                  <tr key={purchase.paymentId}>
+                    <td><HistoryTime value={purchase.paidAt} /></td>
+                    <td>
+                      {purchase.productName}
+                      <small className="payment-review__history-expiry">
+                        <HistoryTime value={purchase.expiresAt} />까지 사용
+                        {purchase.expiredTokens !== '0' && (
+                          <span>미사용 {formatTokens(purchase.expiredTokens)} 토큰 소멸</span>
+                        )}
+                      </small>
+                    </td>
+                    <td>{purchase.amount.toLocaleString('ko-KR')}원</td>
+                    <td>+{formatTokens(purchase.creditedTokens)} 토큰</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ))}
+          {topUps.isFetchNextPageError && <p role="status">이전 충전 내역을 불러오지 못했어요.</p>}
+          {topUps.hasNextPage && (
+            <button type="button" className="payment-review__reload" disabled={topUps.isFetching}
+              onClick={() => void topUps.fetchNextPage()}>
+              {topUps.isFetchingNextPage ? '불러오는 중…' : '충전 내역 더 보기'}
+            </button>
+          )}
         </section>
         {pages && (
           <section className="payment-review__history-section" aria-labelledby="history-debits-title">
@@ -71,7 +131,7 @@ export function PaymentReviewHistoryPage() {
                 <tbody>
                   {debits.map(debit => (
                     <tr key={debit.id}>
-                      <td><time dateTime={debit.usedAt}>{debit.usedAt.slice(0, 16).replace('T', ' ')}</time></td>
+                      <td><HistoryTime value={debit.usedAt} /></td>
                       <td>{debit.description}</td>
                       <td>−{formatTokens(debit.chargedTokens)} 토큰</td>
                     </tr>
