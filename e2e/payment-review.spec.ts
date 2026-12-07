@@ -18,6 +18,27 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://*.inicis.com/**', route => route.abort());
 });
 
+test('랜딩과 충전 화면 하단에 민원 처리 책임과 연락처를 표시한다', async ({ page }) => {
+  for (const path of ['/landing', preview]) {
+    await page.goto(path);
+    const footer = page.locator('footer').filter({ hasText: '사업자등록번호' });
+    await expect(footer).toContainText('모든 거래에 대한 책임은 캐치홀에 있으며, 환불과 민원은 캐치홀이 처리합니다.');
+    await expect(footer).toContainText('민원담당자 임준우');
+    await expect(footer.locator('a[href^="tel:"]')).toBeVisible();
+  }
+});
+
+test('구매 전 요약과 구매조건 전체에 토큰 소멸과 원결제 카드 환불을 표시한다', async ({ page }) => {
+  await page.goto(preview);
+  await expect(page.getByText('결제일로부터 12개월 동안 사용할 수 있고, 기간이 끝나면 미사용 토큰은 소멸해요.', { exact: true })).toBeVisible();
+  await expect(page.getByText(/결제에 사용한 카드의 원결제 취소로만 처리해요/)).toBeVisible();
+  await page.getByText('구매조건 전체 보기', { exact: true }).click();
+  const conditions = page.locator('.payment-review__policy');
+  await expect(conditions).toContainText('기간이 끝나면 미사용 토큰은 소멸합니다.');
+  await expect(conditions).toContainText('환불은 결제에 사용한 카드의 원결제 취소로만 처리합니다.');
+  await expect(conditions).not.toContainText('별도 환불 방법');
+});
+
 test('상품 변경은 구매 확인을 해제하고 금액과 정책을 일치시킨다', async ({ page }) => {
   await page.goto(preview);
   const open = page.getByRole('button', { name: '결제창 열기' });

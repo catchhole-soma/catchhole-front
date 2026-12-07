@@ -128,9 +128,9 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
                 <div><dt>사용 범위</dt><dd>원고 분석·재분석·설정집 분석·AI 대화 등 모든 AI 기능에서 함께 사용해요.</dd></div>
                 <div><dt>차감 기준</dt><dd>이용한 AI 사용량만큼 캐치홀 토큰을 차감해요. 재분석·AI 대화도 같은 잔액에서 사용해요.</dd></div>
                 <div><dt>사용 순서</dt><dd>무료 사용량을 먼저 쓰고, 유료분은 먼저 만료되는 구매분부터 사용해요.</dd></div>
-                <div><dt>사용기간</dt><dd>각 구매분은 구매 후 12개월 동안 사용해요.</dd></div>
-                <div><dt>환불</dt><dd>미사용은 전액, 일부 사용은 남은 유료 사용량의 비율만큼 수수료 없이 환불해요.</dd></div>
-                <div><dt>만료·서비스 종료</dt><dd>남은 유료 사용량에 해당하는 금액을 자동 환불해요.</dd></div>
+                <div><dt>사용기간</dt><dd>결제일로부터 12개월 동안 사용할 수 있고, 기간이 끝나면 미사용 토큰은 소멸해요.</dd></div>
+                <div><dt>환불</dt><dd>미사용은 전액, 일부 사용은 남은 유료 사용량에 비례해 수수료 없이 환불해요. 환불은 결제에 사용한 카드의 원결제 취소로만 처리해요.</dd></div>
+                <div><dt>서비스 종료</dt><dd>남은 유료 사용량에 해당하는 금액을 자동 환불해요.</dd></div>
               </dl>
               <details>
                 <summary>구매조건 전체 보기</summary>
