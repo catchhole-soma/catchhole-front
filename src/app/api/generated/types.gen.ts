@@ -3618,7 +3618,13 @@ export type PrivateImageVaultResponse = {
     keyCheck?: string;
 };
 
+/**
+ * 카드 충전권 주문 요청
+ */
 export type PaymentTopUpRequest = {
+    /**
+     * 서버 상품 식별자
+     */
     productId: string;
 };
 
@@ -3648,11 +3654,20 @@ export type CommonResponsePaymentTopUpOrderResponse = {
     timestamp?: string;
 };
 
+/**
+ * 카드 결제창에 전달할 서버 주문
+ */
 export type PaymentTopUpOrderResponse = {
+    /**
+     * 서버가 발급한 주문번호
+     */
     paymentId: string;
     storeId: string;
     channelKey: string;
     orderName: string;
+    /**
+     * 카드 결제 금액(KRW)
+     */
     amount: number;
 };
 
@@ -3682,7 +3697,13 @@ export type CommonResponsePaymentTopUpConfirmResponse = {
     timestamp?: string;
 };
 
+/**
+ * 카드 승인 확인 결과
+ */
 export type PaymentTopUpConfirmResponse = {
+    /**
+     * 서버가 승인과 토큰 지급을 확인한 경우 true
+     */
     credited: boolean;
 };
 
@@ -11189,6 +11210,9 @@ export type CommonResponsePaymentTopUpHistoryResponse = {
     timestamp?: string;
 };
 
+/**
+ * 확정 유료 충전 한 건의 결제·사용기한 정보
+ */
 export type PaymentReviewTopUp = {
     paymentId: string;
     paidAt: string;
@@ -11199,6 +11223,9 @@ export type PaymentReviewTopUp = {
     expiredTokens: string;
 };
 
+/**
+ * 현재 회원의 확정 유료 충전 내역
+ */
 export type PaymentTopUpHistoryResponse = {
     topUps: Array<PaymentReviewTopUp>;
     nextCursor?: string;
@@ -14033,9 +14060,30 @@ export type CreatePaymentReviewTopUpData = {
     url: '/api/v1/payment-reviews/top-ups';
 };
 
+export type CreatePaymentReviewTopUpErrors = {
+    /**
+     * 상품 정보 검증 실패
+     */
+    400: CommonErrorResponse;
+    /**
+     * 인증 실패
+     */
+    401: CommonErrorResponse;
+    /**
+     * 결제 화면 접근 권한 없음
+     */
+    403: CommonErrorResponse;
+    /**
+     * 카드 결제창 이용 불가
+     */
+    503: CommonErrorResponse;
+};
+
+export type CreatePaymentReviewTopUpError = CreatePaymentReviewTopUpErrors[keyof CreatePaymentReviewTopUpErrors];
+
 export type CreatePaymentReviewTopUpResponses = {
     /**
-     * OK
+     * 충전 주문 생성 성공
      */
     200: CommonResponsePaymentTopUpOrderResponse;
 };
@@ -14051,9 +14099,38 @@ export type ConfirmPaymentReviewTopUpData = {
     url: '/api/v1/payment-reviews/top-ups/{paymentId}/confirm';
 };
 
+export type ConfirmPaymentReviewTopUpErrors = {
+    /**
+     * 잘못된 주문번호
+     */
+    400: CommonErrorResponse;
+    /**
+     * 인증 실패
+     */
+    401: CommonErrorResponse;
+    /**
+     * 결제 화면 접근 권한 없음
+     */
+    403: CommonErrorResponse;
+    /**
+     * 현재 회원의 주문을 찾을 수 없음
+     */
+    404: CommonErrorResponse;
+    /**
+     * 승인 정보와 주문 불일치
+     */
+    409: CommonErrorResponse;
+    /**
+     * 승인 조회 이용 불가
+     */
+    503: CommonErrorResponse;
+};
+
+export type ConfirmPaymentReviewTopUpError = ConfirmPaymentReviewTopUpErrors[keyof ConfirmPaymentReviewTopUpErrors];
+
 export type ConfirmPaymentReviewTopUpResponses = {
     /**
-     * OK
+     * 결제 지급 여부 조회 성공
      */
     200: CommonResponsePaymentTopUpConfirmResponse;
 };
@@ -19343,14 +19420,34 @@ export type GetPaymentReviewTopUpsData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * 이전 응답의 nextCursor
+         */
         cursor?: string;
     };
     url: '/api/v1/payment-reviews/history/top-ups';
 };
 
+export type GetPaymentReviewTopUpsErrors = {
+    /**
+     * 잘못된 커서
+     */
+    400: CommonErrorResponse;
+    /**
+     * 인증 실패
+     */
+    401: CommonErrorResponse;
+    /**
+     * 결제 화면 접근 권한 없음
+     */
+    403: CommonErrorResponse;
+};
+
+export type GetPaymentReviewTopUpsError = GetPaymentReviewTopUpsErrors[keyof GetPaymentReviewTopUpsErrors];
+
 export type GetPaymentReviewTopUpsResponses = {
     /**
-     * OK
+     * 충전 내역 조회 성공
      */
     200: CommonResponsePaymentTopUpHistoryResponse;
 };
