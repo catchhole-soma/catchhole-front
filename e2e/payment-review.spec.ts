@@ -3,6 +3,9 @@ import { computedContrastRatio } from './contrast';
 
 const preview = '/dev/payment-review';
 const consentName = '상품 내용과 사용기간·환불 조건을 확인했어요.';
+const withdrawalNotice =
+  '계약내용을 받은 날부터 7일 이내에 청약철회할 수 있습니다. ' +
+  '충전 토큰이 그보다 늦게 지급된 경우에는 지급일부터 7일 이내에 청약철회할 수 있습니다.';
 
 async function fillBuyer(page: Page) {
   await page.getByRole('textbox', { name: '이름', exact: true }).fill('결제창 테스트');
@@ -28,12 +31,14 @@ test('랜딩과 충전 화면 하단에 민원 처리 책임과 연락처를 표
   }
 });
 
-test('구매 전 요약과 구매조건 전체에 토큰 소멸과 원결제 카드 환불을 표시한다', async ({ page }) => {
+test('구매 전 요약과 구매조건 전체에 청약철회·토큰 소멸·원결제 카드 환불을 표시한다', async ({ page }) => {
   await page.goto(preview);
   await expect(page.getByText('결제일로부터 12개월 동안 사용할 수 있고, 기간이 끝나면 미사용 토큰은 소멸해요.', { exact: true })).toBeVisible();
   await expect(page.getByText(/결제에 사용한 카드의 원결제 취소로만 처리해요/)).toBeVisible();
+  await expect(page.locator('.payment-review__conditions dl').getByText(withdrawalNotice, { exact: true })).toBeVisible();
   await page.getByText('구매조건 전체 보기', { exact: true }).click();
   const conditions = page.locator('.payment-review__policy');
+  await expect(conditions).toContainText(withdrawalNotice);
   await expect(conditions).toContainText('기간이 끝나면 미사용 토큰은 소멸합니다.');
   await expect(conditions).toContainText('환불은 결제에 사용한 카드의 원결제 취소로만 처리합니다.');
   await expect(conditions).not.toContainText('별도 환불 방법');
@@ -141,6 +146,7 @@ test('로컬 구매 화면은 개정 문서를 열고 게시 버전이나 가입
   await page.goto(`${preview}/terms`);
   await expect(page.getByRole('heading', { name: 'CatchHole 이용약관', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '제7조의2(청약철회와 환불)' })).toBeAttached();
+  await expect(page.getByText(withdrawalNotice, { exact: true })).toBeVisible();
   await expect(page.locator('.legal-document del')).toHaveCount(0);
   await expect(page.getByText(/기본 충전권은 예상 15~30회차, 더블 충전권은 예상 30~60회차/)).toBeVisible();
   await expect(page.locator('[aria-label="법률 문서 게시 정보"]')).toHaveCount(0);
