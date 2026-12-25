@@ -11,7 +11,7 @@ import { usePaymentReviewAccess } from '../../hooks/usePaymentReviewAccess';
 
 export function UserMenu({ feedbackPromptAllowed = false }: { feedbackPromptAllowed?: boolean }) {
   const navigate = useAppNavigate();
-  const { allowed: paymentReviewAllowed } = usePaymentReviewAccess();
+  const { allowed: paymentReviewAllowed, purchaseAllowed, pagePending } = usePaymentReviewAccess();
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
   const logoutRequest = useMutation(logoutMutation());
@@ -158,16 +158,16 @@ export function UserMenu({ feedbackPromptAllowed = false }: { feedbackPromptAllo
                 </span>
               </div>
               <div className="user-menu__divider" role="separator" />
-              {paymentReviewAllowed && (
+              {paymentReviewAllowed && !pagePending && (
                 <button ref={firstMenuItemRef} type="button" className="user-menu__item" role="menuitem" onClick={() => {
                   setMenuOpen(false);
-                  navigate('/billing', 'dissolve');
+                  navigate(purchaseAllowed ? '/billing' : '/billing/history', 'dissolve');
                 }}>
-                  <CreditCard size={18} /> 사용량 충전
+                  <CreditCard size={18} /> {purchaseAllowed ? '사용량 충전' : '거래내역'}
                 </button>
               )}
               <button
-                ref={paymentReviewAllowed ? undefined : firstMenuItemRef}
+                ref={paymentReviewAllowed && !pagePending ? undefined : firstMenuItemRef}
                 type="button"
                 className="user-menu__item"
                 role="menuitem"

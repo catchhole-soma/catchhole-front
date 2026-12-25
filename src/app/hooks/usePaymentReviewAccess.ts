@@ -18,15 +18,25 @@ export function usePaymentReviewAccess() {
     staleTime: 0,
     gcTime: 0,
   });
+  const access = enabled && query.isSuccess && !query.isFetching && query.data?.success
+    ? query.data.data : undefined;
+  const allowed = access?.allowed === true;
+  const page = usePaymentReviewPage(allowed, epoch);
+  const review = page.data?.success ? page.data.data : undefined;
+  const purchaseAllowed = allowed && (review?.ready === true
+    || (access?.purchaseAllowed === true && review?.verifiedCheckout === true && Boolean(review.consentVersion)));
   return {
-    allowed: enabled && query.isSuccess && !query.isFetching
-      && query.data?.success === true && query.data.data?.allowed === true,
+    allowed,
+    review,
+    pagePending: allowed && page.isPending,
+    purchaseAllowed,
+    historyAllowed: allowed && access?.historyAllowed === true,
     pending: enabled && query.isFetching,
     epoch,
   };
 }
 
-export function usePaymentReviewPage(allowed: boolean, epoch: number) {
+function usePaymentReviewPage(allowed: boolean, epoch: number) {
   const options = getPaymentReviewPageOptions();
   return useQuery({
     ...options,

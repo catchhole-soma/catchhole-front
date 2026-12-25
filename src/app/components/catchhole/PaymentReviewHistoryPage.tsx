@@ -1,9 +1,11 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { Fragment, useState } from 'react';
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useOutletContext } from 'react-router';
 import { getPaymentReviewHistoryQueryKey, getPaymentReviewTopUpsQueryKey } from '../../api/generated/@tanstack/react-query.gen';
-import { getPaymentReviewHistory, getPaymentReviewTopUps } from '../../api/generated/sdk.gen';
-import { usePrivateImageSession } from '../../lib/private-image-session';
+import { getPaymentReviewHistory, getPaymentReviewTopUps, getPaymentReviewRefund, requestPaymentReviewRefund } from '../../api/generated/sdk.gen';
+import type { RefundResponse } from '../../api/generated/types.gen';
+import { privateImageSessionEpoch, usePrivateImageSession } from '../../lib/private-image-session';
 import { BusinessInfo } from './BusinessInfo';
 import { ProductBrand } from './ui-v2/ProductBrand';
 import './payment-review.css';
@@ -18,8 +20,98 @@ function HistoryTime({ value }: { value: string }) {
   return <time dateTime={value}>{value.slice(0, 16).replace('T', ' ')}</time>;
 }
 
+const refundStatus = {
+  AVAILABLE: '환불 가능',
+  UNAVAILABLE: '환불 가능한 잔액이 없어요.',
+  BUSY: '사용 중인 토큰이 있어요. 작업이 끝난 뒤 다시 확인해 주세요.',
+  PROCESSING: '환불 처리 중',
+  COMPLETED: '환불 완료',
+  REVIEW: '확인 필요 · 고객센터에 문의해 주세요.',
+  FAILED: '환불 실패 · 다시 신청할 수 있어요.',
+};
+
+function readRefund(data: RefundResponse | undefined, paymentId: string) {
+  if (!data?.status || data.paymentId !== paymentId || typeof data.amount !== 'number'
+    || typeof data.tokens !== 'number' || typeof data.cancelledAmount !== 'number'
+    || typeof data.recoveredTokens !== 'number') throw new Error('환불 정보 확인 실패');
+  return { ...data, amount: data.amount, tokens: data.tokens, cancelledAmount: data.cancelledAmount,
+    recoveredTokens: data.recoveredTokens, status: data.status };
+}
+
+function RefundPanel({ paymentId, onChange }: { paymentId: string; onChange: () => void }) {
+  const epoch = usePrivateImageSession();
+  const [confirming, setConfirming] = useState(false);
+  const quote = useQuery({
+    queryKey: ['payment-review-refund', epoch, paymentId],
+    queryFn: async ({ signal }) => {
+      const { data } = await getPaymentReviewRefund({ path: { paymentId }, signal, cache: 'no-store' });
+      if (!data?.success || data.data?.paymentId !== paymentId) throw new Error('환불 정보 조회 실패');
+      return readRefund(data.data, paymentId);
+    },
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const submit = useMutation({
+    mutationFn: async (current: ReturnType<typeof readRefund>) => {
+      if (privateImageSessionEpoch() !== epoch) throw new Error('세션 변경');
+      const { data } = await requestPaymentReviewRefund({
+        path: { paymentId },
+        body: { expectedAmount: current.amount, expectedTokens: current.tokens },
+      });
+      if (!data?.success || data.data?.paymentId !== paymentId) throw new Error('환불 신청 확인 필요');
+      return readRefund(data.data, paymentId);
+    },
+    retry: false,
+    onSettled: async () => {
+      if (privateImageSessionEpoch() !== epoch) return;
+      setConfirming(false);
+      await quote.refetch();
+      onChange();
+    },
+  });
+  const result = quote.data;
+  const status = result?.status;
+  const canRequest = result && (status === 'AVAILABLE' || status === 'FAILED')
+    && result.amount > 0 && result.tokens > 0 && !quote.isFetching && !quote.isError && !submit.isPending;
+  return (
+    <div className="payment-review__refund">
+      <div role="status">
+        {submit.isPending ? '환불 접수 중…' : quote.isFetching ? '환불 정보를 확인하고 있어요.'
+          : quote.isError ? '환불 정보를 불러오지 못했어요.' : status && refundStatus[status]}
+        {submit.isError && <p>신청 결과를 확인해 주세요. 잔액이 바뀌었다면 새 금액으로 다시 신청할 수 있어요.</p>}
+      </div>
+      {result && (
+        <>
+          {result.cancelledAmount > 0 && (
+            <p>누적 카드 취소 {result.cancelledAmount.toLocaleString('ko-KR')}원 · 회수 {formatTokens(String(result.recoveredTokens))} 토큰</p>
+          )}
+          {(canRequest || status === 'BUSY' || status === 'PROCESSING') && (
+            <p>{status === 'PROCESSING' ? '신청 금액' : '환불 가능액'} {result.amount.toLocaleString('ko-KR')}원 · 회수 예정 {formatTokens(String(result.tokens))} 토큰</p>
+          )}
+        </>
+      )}
+      {canRequest && (confirming ? (
+        <>
+          <p>결제한 카드로 환불하고 위 토큰을 회수할까요?</p>
+          <button type="button" className="payment-review__reload" onClick={() => submit.mutate(result)}>환불 확정</button>
+          <button type="button" className="payment-review__reload" onClick={() => setConfirming(false)}>취소</button>
+        </>
+      ) : (
+        <button type="button" className="payment-review__reload" onClick={() => setConfirming(true)}>환불 신청</button>
+      ))}
+      {!confirming && !submit.isPending && (
+        <button type="button" className="payment-review__reload" disabled={quote.isFetching}
+          onClick={() => { submit.reset(); void quote.refetch(); onChange(); }}>환불 상태 다시 확인</button>
+      )}
+    </div>
+  );
+}
+
 export function PaymentReviewHistoryPage() {
   const epoch = usePrivateImageSession();
+  const purchaseAllowed = useOutletContext<boolean>();
+  const [expanded, setExpanded] = useState<string | null>(null);
   const history = useInfiniteQuery({
     queryKey: [{ ...getPaymentReviewHistoryQueryKey()[0], tags: [`payment-review-history:${epoch}`] }],
     initialPageParam: null as string | null,
@@ -59,7 +151,7 @@ export function PaymentReviewHistoryPage() {
     <div className="payment-review theme-v2">
       <header className="payment-review__header">
         <ProductBrand compact />
-        <Link to="/billing"><ArrowLeft size={16} /> 사용량 충전으로</Link>
+        <Link to={purchaseAllowed ? '/billing' : '/works'}><ArrowLeft size={16} /> {purchaseAllowed ? '사용량 충전으로' : '내 작품으로'}</Link>
       </header>
       <main className="payment-review__main">
         <div className="payment-review__intro"><h1>거래내역</h1></div>
@@ -94,7 +186,8 @@ export function PaymentReviewHistoryPage() {
               </thead>
               <tbody>
                 {purchases.map(purchase => (
-                  <tr key={purchase.paymentId}>
+                  <Fragment key={purchase.paymentId}>
+                  <tr>
                     <td><HistoryTime value={purchase.paidAt} /></td>
                     <td>
                       {purchase.productName}
@@ -106,8 +199,25 @@ export function PaymentReviewHistoryPage() {
                       </small>
                     </td>
                     <td>{purchase.amount.toLocaleString('ko-KR')}원</td>
-                    <td>+{formatTokens(purchase.creditedTokens)} 토큰</td>
+                    <td>
+                      +{formatTokens(purchase.creditedTokens)} 토큰
+                      <button className="payment-review__reload" type="button" aria-expanded={expanded === purchase.paymentId}
+                        onClick={() => setExpanded(expanded === purchase.paymentId ? null : purchase.paymentId)}>
+                        환불 정보
+                      </button>
+                    </td>
                   </tr>
+                  {expanded === purchase.paymentId && (
+                    <tr>
+                      <td colSpan={4}>
+                        <RefundPanel paymentId={purchase.paymentId} onChange={() => {
+                          void history.refetch();
+                          void topUps.refetch();
+                        }} />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

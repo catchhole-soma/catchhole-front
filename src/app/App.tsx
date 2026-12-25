@@ -27,6 +27,7 @@ import { LegalDocumentPage } from './components/catchhole/LegalDocumentPage';
 import { AnalyticsPageView } from './components/analytics/AnalyticsPageView';
 import { FirstAnalysisCompletionReporter } from './components/analytics/FirstAnalysisCompletionReporter';
 import { AuthorizedPaymentReviewPage, AuthorizedPaymentReviewLegalPage, PaymentReviewRoute } from './components/catchhole/PaymentReviewRoute';
+import { PublishedPaidTerms } from './components/catchhole/PaymentReviewLegalPage';
 import { PaymentReviewHistoryPage } from './components/catchhole/PaymentReviewHistoryPage';
 import { PAYMENT_REVIEW_ENABLED, PAYMENT_REVIEW_PREVIEW_PATH } from './lib/payment-review';
 
@@ -245,6 +246,7 @@ function AppRoutes({ location }: { location: ReturnType<typeof useLocation> }) {
         <Route path="/signup" element={<SSignup />} />
       </Route>
       <Route path="/demo" element={<TrackedRoute><SInteractiveDemo /></TrackedRoute>} />
+      <Route path="/billing/published" element={<PublishedPaidTerms />} />
       <Route path="/terms" element={<TrackedRoute><LegalDocumentPage type="terms" /></TrackedRoute>} />
       <Route path="/privacy" element={<TrackedRoute><LegalDocumentPage type="privacy" /></TrackedRoute>} />
       {LocalPaymentReviewPreview && <Route path={PAYMENT_REVIEW_PREVIEW_PATH} element={<Suspense fallback={null}><LocalPaymentReviewPreview /></Suspense>} />}

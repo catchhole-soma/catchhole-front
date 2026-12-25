@@ -1,19 +1,28 @@
-import { Navigate, Outlet, useOutletContext } from 'react-router';
+import { Navigate, Outlet, useLocation, useOutletContext } from 'react-router';
 import type { PaymentReviewPageResponse } from '../../api/generated/types.gen';
-import { usePaymentReviewAccess, usePaymentReviewPage } from '../../hooks/usePaymentReviewAccess';
+import { usePaymentReviewAccess } from '../../hooks/usePaymentReviewAccess';
 import { PaymentReviewPage } from './PaymentReviewPage';
 import { PaymentReviewLegalPage } from './PaymentReviewLegalPage';
 
 export function PaymentReviewRoute() {
   const access = usePaymentReviewAccess();
-  const page = usePaymentReviewPage(access.allowed, access.epoch);
-  if (access.pending || (access.allowed && page.isPending)) {
+  const location = useLocation();
+  const history = location.pathname.replace(/\/$/, '') === '/billing/history';
+  const billing = location.pathname.replace(/\/$/, '') === '/billing';
+  const returned = billing && new URLSearchParams(location.search).has('paymentId');
+  if (access.pending || (!history && access.pagePending)) {
     return <div className="payment-review theme-v2" role="status">페이지를 확인하고 있어요.</div>;
   }
-  if (!access.allowed || page.isError || !page.data?.success || !page.data.data) {
+  if (history && access.historyAllowed) {
+    return <Outlet key={access.epoch} context={access.purchaseAllowed} />;
+  }
+  if (billing && access.historyAllowed && !access.purchaseAllowed && !returned && access.review) {
+    return <Navigate to="/billing/history" replace />;
+  }
+  if (!access.allowed || !access.review || (!billing && !access.review.terms)) {
     return <Navigate to="/works" replace />;
   }
-  return <Outlet key={access.epoch} context={page.data.data} />;
+  return <Outlet key={access.epoch} context={access.purchaseAllowed ? access.review : { ...access.review, ready: false, verifiedCheckout: false }} />;
 }
 
 export function AuthorizedPaymentReviewPage() {

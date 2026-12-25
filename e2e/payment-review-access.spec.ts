@@ -22,7 +22,7 @@ async function setup(page: Page, mode: 'allowed' | 'denied' | 'failure' | 'missi
     if (path.endsWith('/payment-reviews/access')) {
       if (mode === 'failure') return route.abort();
       if (mode === 'conflicting') return route.fulfill({ json: { success: false, data: { allowed: true } } });
-      return route.fulfill({ json: success(mode === 'missing' ? {} : { allowed: mode === 'allowed' }) });
+      return route.fulfill({ json: success(mode === 'missing' ? {} : { allowed: mode === 'allowed', purchaseAllowed: mode === 'allowed', historyAllowed: mode === 'allowed' }) });
     }
     if (path.endsWith('/payment-reviews/page')) return route.fulfill({ json: success(pageData) });
     if (path.endsWith('/payment-reviews/history/top-ups')) return route.fulfill({ json: success({ topUps: [] }) });
@@ -137,10 +137,10 @@ test('실결제 모드에서는 서버 주문으로 열고 승인 확인을 받�
   await setup(page);
   const paymentId = 'review-0123456789abcdef0123456789abcdef';
   await page.route('**/payment-reviews/page', route => route.fulfill({
-    json: success({ ...pageData, ready: false, verifiedCheckout: true }),
+    json: success({ ...pageData, ready: false, verifiedCheckout: true, consentVersion: "v1" }),
   }));
   await page.route('**/payment-reviews/top-ups', route => {
-    expect(route.request().postDataJSON()).toEqual({ productId: 'basic' });
+    expect(route.request().postDataJSON()).toEqual({ productId: 'basic', requestId: expect.stringMatching(/^[a-f0-9-]{36}$/), consentVersion: 'v1', acceptedTerms: true });
     return route.fulfill({ json: success({
       paymentId, storeId: 'store-from-order', channelKey: 'channel-key-from-order',
       orderName: '캐치홀 기본 충전권', amount: 2900,
@@ -149,7 +149,7 @@ test('실결제 모드에서는 서버 주문으로 열고 승인 확인을 받�
   let confirmations = 0;
   await page.route(`**/payment-reviews/top-ups/${paymentId}/confirm`, route => {
     expect(route.request().method()).toBe('POST');
-    return route.fulfill({ json: success({ credited: ++confirmations > 1 }) });
+    return route.fulfill({ json: success({ credited: ++confirmations > 1, status: confirmations > 1 ? 'CREDITED' : 'PENDING' }) });
   });
   const requests: Record<string, unknown>[] = [];
   await page.exposeFunction('recordCheckout', (request: Record<string, unknown>) => requests.push(request));
@@ -258,6 +258,7 @@ test('회원 결제창은 새로 조회한 서버 채널과 상품 금액만 사
   await page.getByRole('button', { name: '결제창 열기' }).click();
   await expect.poll(() => requests.length).toBe(1);
   expect(requests[0]).toMatchObject({ storeId: 'store-authorized', channelKey: 'channel-key-authorized', totalAmount: 4900 });
+  expect(requests[0].paymentId).toMatch(/^test-[0-9a-f]{32}$/);
   await expect(page.getByRole('status')).toContainText('결제창을 닫았어요');
 });
 
@@ -295,4 +296,182 @@ test('결제창 권한을 다시 확인하는 동안 화면을 떠나면 요청�
   await cancelled;
   release();
   await expect(page).toHaveURL(/\/works$/);
+});
+
+test('심사 계정은 실판매가 닫혀도 TEST 결제창을 다시 열 수 있다', async ({ page }) => {
+  await setup(page);
+  await page.route('**/payment-reviews/access', route => route.fulfill({
+    json: success({ allowed: true, historyAllowed: true, purchaseAllowed: false }),
+  }));
+  await page.goto('/works');
+  await page.getByRole('button', { name: '사용자 메뉴 열기' }).click();
+  await page.getByRole('menuitem', { name: '사용량 충전' }).click();
+  await fillBuyer(page);
+  await expect(page.getByRole('button', { name: '결제창 열기' })).toBeEnabled();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: '충전권 선택' })).toBeVisible();
+});
+
+test('판매 종료 후에는 거래내역과 환불 상태에 다시 접근한다', async ({ page }) => {
+  await setup(page);
+  const paymentId = 'review-0123456789abcdef0123456789abcdef';
+  await page.route('**/payment-reviews/access', route => route.fulfill({
+    json: success({ allowed: true, historyAllowed: true, purchaseAllowed: false }),
+  }));
+  await page.route('**/payment-reviews/page', route => route.fulfill({
+    json: success({ ...pageData, ready: false, verifiedCheckout: false }),
+  }));
+  await page.route('**/payment-reviews/history', route => route.fulfill({
+    json: success({ remainingTokens: '0', debits: [] }),
+  }));
+  await page.route('**/payment-reviews/history/top-ups', route => route.fulfill({
+    json: success({ topUps: [{
+      paymentId, amount: 2900, creditedTokens: '4000000', expiredTokens: '0', productName: '기본 충전권',
+      paidAt: '2026-12-02T10:00:00', expiresAt: '2027-12-02T10:00:00',
+    }] }),
+  }));
+  let status = 'AVAILABLE';
+  let submissions = 0;
+  await page.route('**/payment-reviews/top-ups/*/refund', route => {
+    if (route.request().method() === 'POST') {
+      expect(route.request().postDataJSON()).toEqual({ expectedAmount: 725, expectedTokens: 1000000 });
+      submissions++;
+      status = 'PROCESSING';
+    }
+    const completed = status === 'COMPLETED';
+    return route.fulfill({ json: success({
+      paymentId, status, amount: 725, tokens: 1000000, cancelledAmount: completed ? 725 : 0,
+      recoveredTokens: completed ? 1000000 : 0,
+    }) });
+  });
+  await page.goto('/works');
+  await page.getByRole('button', { name: '사용자 메뉴 열기' }).click();
+  await page.getByRole('menuitem', { name: '거래내역' }).click();
+  await expect(page).toHaveURL(/\/billing\/history$/);
+  await page.getByRole('button', { name: '환불 정보' }).click();
+  await expect(page.getByText('환불 가능액 725원 · 회수 예정 1,000,000 토큰')).toBeVisible();
+  await page.getByRole('button', { name: '환불 신청' }).click();
+  expect(submissions).toBe(0);
+  await page.getByRole('button', { name: '환불 확정' }).click();
+  await expect(page.getByText('환불 처리 중')).toBeVisible();
+  status = 'COMPLETED';
+  await page.goto('/billing');
+  await page.getByRole('button', { name: '환불 정보' }).click();
+  await expect(page.getByText('환불 완료')).toBeVisible();
+  await expect(page.getByText('누적 카드 취소 725원 · 회수 1,000,000 토큰')).toBeVisible();
+  expect(submissions).toBe(1);
+});
+
+test('비로그인 공개 약관에서 서버 게시본 세 문서와 버전을 확인한다', async ({ page }) => {
+  await page.route('**/payment-reviews/terms', route => route.fulfill({
+    json: success({ terms: '# 이용약관 게시본', purchaseConditions: '# 구매조건 게시본',
+      privacy: '# 개인정보처리방침 게시본', consentVersion: 'v1' }),
+  }));
+  await page.goto('/billing/published');
+  await expect(page.getByText('이용약관 및 구매조건 버전 v1')).toBeVisible();
+  for (const name of ['이용약관 게시본', '구매조건 게시본', '개인정보처리방침 게시본']) {
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+  }
+});
+
+test('주문 응답을 받지 못한 경우 동일한 UUID로 재시도한다', async ({ page }) => {
+  await setup(page);
+  await page.route('**/payment-reviews/page', route => route.fulfill({
+    json: success({ ...pageData, ready: false, verifiedCheckout: true, consentVersion: 'v1' }),
+  }));
+  const requests: unknown[] = [];
+  await page.route('**/payment-reviews/top-ups', route => {
+    requests.push(route.request().postDataJSON());
+    return route.abort();
+  });
+  await page.goto('/billing');
+  await fillBuyer(page);
+  const button = page.getByRole('button', { name: '결제창 열기' });
+  await button.click();
+  await expect(page.getByText(/같은 요청으로 다시 시도/)).toBeVisible();
+  await button.click();
+  await expect.poll(() => requests.length).toBe(2);
+  expect(requests[1]).toEqual(requests[0]);
+});
+
+for (const status of ['CANCELLED', 'REVIEW'] as const) {
+  test(`판매 중단 뒤 결제 복귀에서 ${status} 결과를 표시한다`, async ({ page }) => {
+    await setup(page);
+    await page.route('**/payment-reviews/access', route => route.fulfill({
+      json: success({ allowed: true, historyAllowed: true, purchaseAllowed: false }),
+    }));
+    await page.route('**/payment-reviews/page', route => route.fulfill({
+      json: success({ ...pageData, ready: false, verifiedCheckout: false }),
+    }));
+    await page.route('**/payment-reviews/top-ups/*/confirm', route => route.fulfill({
+      json: success({ status, credited: false }),
+    }));
+    await page.goto('/billing?paymentId=review-0123456789abcdef0123456789abcdef');
+    await expect(page.getByText(status === 'REVIEW' ? /결제 확인이 필요해요/ : /결제가 취소됐어요/)).toBeVisible();
+    await expect(page.getByRole('button', { name: '결제창 열기' })).toBeDisabled();
+  });
+}
+
+test('결제 직전 게시본이 바뀌면 동의를 다시 받기 전까지 주문을 생성하지 않는다', async ({ page }) => {
+  await setup(page);
+  let version = 'v1';
+  await page.route('**/payment-reviews/page', route => route.fulfill({
+    json: success({ ...pageData, ready: false, verifiedCheckout: true, consentVersion: version }),
+  }));
+  let orders = 0;
+  await page.route('**/payment-reviews/top-ups', route => {
+    orders++;
+    return route.abort();
+  });
+  await page.goto('/billing');
+  await fillBuyer(page);
+  version = 'v2';
+  await page.getByRole('button', { name: '결제창 열기' }).click();
+  await expect(page.getByRole('button', { name: '화면 새로고침' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('이용약관 및 구매조건 버전 v2')).toBeVisible();
+  await expect(page.getByRole('checkbox')).not.toBeChecked();
+  expect(orders).toBe(0);
+});
+
+test('심사 채널로 전환된 뒤에도 LIVE 주문만 승인 상태를 조회한다', async ({ page }) => {
+  await setup(page);
+  await page.route('**/payment-reviews/access', route => route.fulfill({
+    json: success({ allowed: true, historyAllowed: true, purchaseAllowed: false }),
+  }));
+  const confirmations: string[] = [];
+  await page.route('**/payment-reviews/top-ups/*/confirm', route => {
+    confirmations.push(route.request().url());
+    return route.fulfill({ json: success({ status: 'CREDITED', credited: true }) });
+  });
+  const suffix = '0123456789abcdef0123456789abcdef';
+  await page.goto('/billing?paymentId=test-' + suffix + '&code=FAILURE_TYPE_CANCEL');
+  await expect(page.getByText(/결제창을 닫았어요/)).toBeVisible();
+  expect(confirmations).toHaveLength(0);
+  await page.goto('/billing?paymentId=review-' + suffix);
+  await expect(page.getByText('충전이 완료됐어요.')).toBeVisible();
+  expect(confirmations).toHaveLength(1);
+});
+
+test('실결제창을 닫으면 미확정 주문을 다시 시도할 수 있고 서버 확정 결과가 우선한다', async ({ page }) => {
+  await setup(page);
+  await page.route('**/payment-reviews/page', route => route.fulfill({
+    json: success({ ...pageData, ready: false, verifiedCheckout: true, consentVersion: 'v1' }),
+  }));
+  const statuses = ['PENDING', 'CREDITED', 'CANCELLED', 'REVIEW'];
+  const messages = ['결제창을 닫았어요', '충전이 완료됐어요', '결제가 취소됐어요', '결제 확인이 필요해요'];
+  let confirmations = 0;
+  await page.route('**/payment-reviews/top-ups/*/confirm', route => {
+    const status = statuses[confirmations++];
+    return route.fulfill({ json: success({ status, credited: status === 'CREDITED' }) });
+  });
+  for (const [index, message] of messages.entries()) {
+    await page.goto('/billing?paymentId=review-0123456789abcdef0123456789abcdef&code=FAILURE_TYPE_CANCEL');
+    await expect(page.getByText(message, { exact: false })).toBeVisible();
+    if (index === 0) {
+      await fillBuyer(page);
+      await expect(page.getByRole('button', { name: '결제창 열기' })).toBeEnabled();
+    }
+  }
+  expect(confirmations).toBe(4);
 });
