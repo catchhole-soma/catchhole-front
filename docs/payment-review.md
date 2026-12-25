@@ -1,4 +1,4 @@
-# 심사 계정 전용 결제 화면과 거래내역
+# 유료 충전 화면과 거래내역
 
 상품 안내에서 KG이니시스 결제창을 열고, 서버가 승인 확인과 토큰 지급을 마친 유료 충전을 거래내역에 표시한다. [심사 화면 #441](https://github.com/catchhole-soma/catchhole-backend-java/issues/441), [결제 연동 #449](https://github.com/catchhole-soma/catchhole-backend-java/issues/449).
 
@@ -9,7 +9,7 @@ npm install
 npm run dev -- --port 3441
 ```
 
-`http://localhost:3441/dev/payment-review`는 Vite 개발 모드에만 있는 미리보기다. 인증된 사용자 데이터/API를 읽거나 인증을 우회하지 않는다. 실제 회원용 `/billing`, `/billing/terms`, `/billing/privacy`는 기존 PrivateRoute와 서버 권한 확인을 모두 통과해야 열린다. 프론트 플래그는 미설정 시 권한 조회를 수행하며 `VITE_PAYMENT_REVIEW_ENABLED=false`일 때만 UI를 완전히 끈다. 서버 `PAYMENT_REVIEW_ENABLED=true` 및 `PAYMENT_REVIEW_MEMBER_IDS`에 등록된 현재 회원만 허용하며 기본값은 OFF·빈 목록이다. 관리자도 자동 허용하지 않는다. Vercel 환경변수 추가 없이 main 머지로 배포할 수 있으며 프론트 활성화만으로 일반 회원에게 노출되지 않는다.
+`http://localhost:3441/dev/payment-review`는 Vite 개발 모드에만 있는 미리보기다. 인증된 사용자 데이터/API를 읽거나 인증을 우회하지 않는다. 회원용 `/billing`, `/billing/history`, `/billing/terms`, `/billing/privacy`는 기존 PrivateRoute와 서버 권한 확인을 모두 통과해야 열린다. 프론트 플래그는 미설정 시 권한 조회를 수행하며 `VITE_PAYMENT_REVIEW_ENABLED=false`이면 회원용 UI를 끈다. 서버 `access.allowed`와 `historyAllowed`로 거래내역 접근을 확인한다. 공개 판매는 `purchaseAllowed`, `page.verifiedCheckout`, 게시 버전이 모두 필요하다. 심사 계정은 `page.ready`가 참이면 테스트 채널을 사용한다. 판매 종료 뒤 내역만 이용할 수 있는 회원은 메뉴와 `/billing`에서 거래내역으로 이동하며, 결제 복귀 시 주문을 확인할 수 있다.
 
 개발 미리보기만 `.env.local`에 PortOne 콘솔에서 **테스트 / KG이니시스 / inicis_v2 / INIpayTest**임을 확인한 채널의 공개 식별값만 넣는다.
 
@@ -28,9 +28,11 @@ VITE_PORTONE_TEST_CHANNEL_KEY=channel-key-...
 - 구매분마다 결제일부터 12개월 동안 사용할 수 있으며 기간이 끝나면 미사용 토큰은 소멸한다. 미사용 전액 환불, 일부 사용 시 잔여 유료분 비례 환불, 서비스 종료 시 잔여 유료분 자동 환불은 출시 전 구매조건 초안이다. 환불 방법은 결제에 사용한 카드의 원결제 취소다.
 - `/billing/history`에서 현재 가용 토큰, 결제 승인 일시·상품·결제 금액·충전량·사용기한·미사용 소멸량, 확정 차감 일시·이용 항목·수량을 확인한다. 충전과 차감은 각각의 커서로 이전 기록을 불러오며 계정 전환 시 조회 상태를 공유하지 않는다.
 - `/billing`은 서버 `/api/v1/payment-reviews/page`의 구매조건·법률 원문을 렌더링한다. 개발 미리보기만 `docs/legal/*.paid.draft.ko.md`와 구매조건의 로컬 사본을 사용한다. 사용자의 화면 정리 요청으로 테스트·미리보기·초안 표시와 개발 상태 설명은 화면·메뉴·버튼에서 제거했으며, 실제 구현 범위는 이 내부 문서에서 관리한다. `PUBLISHED` 법률 문서처럼 가짜 ID·시행일을 부여하지 않는다. `/terms`, `/privacy`, 회원가입 동의는 기존 Backend 게시 문서 API를 그대로 사용한다.
+- 공개 `/billing/published`는 `GET /api/v1/payment-reviews/terms`에서 게시 버전과 이용약관·구매조건·개인정보처리방침을 함께 표시한다. 구매 화면은 서버가 제시한 버전과 상품에 명시적으로 동의한 뒤 주문별 UUID를 보낸다. 주문 응답을 받지 못하면 같은 화면에서 같은 요청 ID로 재시도한다.
+- 내역의 환불 정보에서 주문별 카드 취소액과 회수량을 확인하고 확정한다. 서버가 반환한 환불 상태와 누적 취소·회수 내역을 표시한다. 사용 예약이 진행 중이면 작업 종료 후 다시 조회할 수 있다.
 - 선택 상품 변경·새로고침 시 확인 체크가 해제된다. 클릭 중에는 상품·구매정보·재요청을 잠근다. 개인정보는 입력 상태에만 두고 local/sessionStorage나 로그에 저장하지 않는다.
 - PortOne V2 카드 결제, `DIGITAL`, `offerPeriod.interval=12m`. 실제 이니시스 PC 창이 `oid` 길이 40자를 제한하여 `review-` + 하이픈 제거 UUID(39자)를 사용한다.
-- 동일 출처 복귀 URL과 `forceRedirect=true`로 PC·모바일 복귀 경로를 통일한다. 서버 검증 결제에서는 돌아온 주문번호로 본인 주문의 승인을 조회하고 `credited=true`일 때 충전 완료를 표시한다. 대기 중에는 결제 결과 재확인을 제공한다. 오류 원문과 PG 메시지는 표시하지 않는다.
+- 동일 출처 복귀 URL과 `forceRedirect=true`로 PC·모바일 복귀 경로를 통일한다. 서버 검증 결제에서는 돌아온 주문번호로 본인 주문의 승인을 조회하고 `credited=true`이고 상태가 `CREDITED`일 때 충전 완료를 표시한다. 취소·확인 필요는 별도 상태로 표시한다. 대기 중에는 결제 결과 재확인을 제공한다. 오류 원문과 PG 메시지는 표시하지 않는다.
 - SDK 로딩 실패는 같은 SDK가 실패 Promise를 보관하므로 화면 새로고침을 안내한다. 자동 재요청하지 않는다.
 
 ## 심사 및 판매 전 남은 준비

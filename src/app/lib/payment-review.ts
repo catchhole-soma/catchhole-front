@@ -25,13 +25,14 @@ export function createReviewPaymentRequest(
   returnPath: string,
   config: { storeId: string; channelKey: string; ready?: boolean },
   order?: PaymentTopUpOrderResponse,
+  testPrefix = 'review-',
 ): PaymentRequest {
   if (!order && !config.ready) throw new Error('Test channel is not configured');
   return {
     storeId: order?.storeId ?? config.storeId,
     channelKey: order?.channelKey ?? config.channelKey,
     // Inicis oid accepts at most 40 ASCII characters (7 + 32 = 39).
-    paymentId: order?.paymentId ?? `review-${crypto.randomUUID().replace(/-/g, '')}`,
+    paymentId: order?.paymentId ?? `${testPrefix}${crypto.randomUUID().replace(/-/g, '')}`,
     orderName: order?.orderName ?? `캐치홀 ${product.name} (${product.quantity})`,
     totalAmount: order?.amount ?? product.amount,
     currency: 'KRW',
@@ -47,9 +48,13 @@ export function createReviewPaymentRequest(
 }
 
 // Browser return values are untrusted. None of these states means paid or credited.
-export function reviewResultMessage(code: string | null | undefined, message?: string | null) {
+export function isCheckoutClosed(code: string | null | undefined, message?: string | null) {
   // Inicis V2 reports closing its test window as a PG failure, not a separate cancel code.
-  if (code === 'FAILURE_TYPE_CANCEL' || (code === 'FAILURE_TYPE_PG' && message === '사용자가 결제를 취소하였습니다')) {
+  return code === 'FAILURE_TYPE_CANCEL' || (code === 'FAILURE_TYPE_PG' && message === '사용자가 결제를 취소하였습니다');
+}
+
+export function reviewResultMessage(code: string | null | undefined, message?: string | null) {
+  if (isCheckoutClosed(code, message)) {
     return '결제창을 닫았어요. 사용량은 충전되지 않았어요.';
   }
   if (code === 'FAILURE_TYPE_PG' || code === 'FAILURE_TYPE_PG_PROVIDER') {

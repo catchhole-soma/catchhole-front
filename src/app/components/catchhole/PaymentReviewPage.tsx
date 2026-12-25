@@ -7,7 +7,7 @@ import remarkGfm from 'remark-gfm';
 import { ProductBrand } from './ui-v2/ProductBrand';
 import { BusinessInfo } from './BusinessInfo';
 import {
-  TOP_UP_PRODUCTS, PAYMENT_REVIEW_PREVIEW_PATH, createReviewPaymentRequest, reviewResultMessage,
+  TOP_UP_PRODUCTS, PAYMENT_REVIEW_PREVIEW_PATH, createReviewPaymentRequest, isCheckoutClosed, reviewResultMessage,
 } from '../../lib/payment-review';
 import type { PaymentReviewPageResponse, PaymentTopUpOrderResponse } from '../../api/generated/types.gen';
 import { confirmPaymentReviewTopUp, createPaymentReviewTopUp, getPaymentReviewPage } from '../../api/generated/sdk.gen';
@@ -24,15 +24,17 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
   const [reloadRequired, setReloadRequired] = useState(false);
   const [message, setMessage] = useState('');
   const openingRef = useRef(false);
+  const pendingOrder = useRef<{ productId: string; consentVersion: string; requestId: string } | null>(null);
   const checkoutRequestRef = useRef<AbortController | null>(null);
   useEffect(() => () => checkoutRequestRef.current?.abort(), []);
   const purchaseConditions = review.purchaseConditions;
-  const confirmed = confirmedProduct === product.id;
-  const checkoutAvailable = review.ready || review.verifiedCheckout === true;
+  const consentVersion = review.consentVersion ?? '';
+  const consentKey = product.id + ':' + consentVersion;
+  const confirmed = confirmedProduct === consentKey;
+  const checkoutAvailable = review.ready || (review.verifiedCheckout === true && Boolean(consentVersion));
   const returned = params.has('paymentId') || params.has('code');
   const returnPaymentId = params.get('paymentId') ?? '';
-  const verifyReturn = !localPreview && review.verifiedCheckout === true
-    && !params.has('code') && /^review-[0-9a-f]{32}$/.test(returnPaymentId);
+  const verifyReturn = !localPreview && /^review-[0-9a-f]{32}$/.test(returnPaymentId);
   const confirmation = useQuery({
     queryKey: ['payment-review-confirmation', epoch, returnPaymentId],
     enabled: verifyReturn,
@@ -43,17 +45,22 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
         signal,
       });
       if (data?.success !== true || !data.data) throw new Error('결제 승인 확인에 실패했습니다.');
-      return data.data.credited;
+      return data.data;
     },
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const awaitingConfirmation = verifyReturn && confirmation.data !== true;
+  const status = confirmation.data?.status;
+  const closed = status === 'PENDING' && isCheckoutClosed(params.get('code'), params.get('message'));
+  const awaitingConfirmation = verifyReturn && (confirmation.isFetching || !status || (status === 'PENDING' && !closed));
   let resultMessage = message;
   if (verifyReturn) {
-    if (confirmation.data === true) resultMessage = '충전이 완료됐어요.';
+    if (status === 'CREDITED' && confirmation.data?.credited) resultMessage = '충전이 완료됐어요.';
+    else if (status === 'CANCELLED') resultMessage = '결제가 취소됐어요. 거래내역에서 확인해 주세요.';
+    else if (status === 'REVIEW') resultMessage = '결제 확인이 필요해요. 고객센터에 문의해 주세요.';
     else if (confirmation.isFetching) resultMessage = '결제 승인과 토큰 충전을 확인하고 있어요.';
+    else if (closed) resultMessage = '결제창을 닫았어요. 다시 시도하거나 결제 결과를 확인해 주세요.';
     else resultMessage = '아직 충전을 확인하지 못했어요. 결제 결과를 다시 확인해 주세요.';
   } else if (!message && returned) {
     resultMessage = reviewResultMessage(params.get('code'), params.get('message'));
@@ -81,8 +88,9 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
     openingRef.current = true;
     setOpening(true);
     setMessage('');
-    // Remove a previous return message; retries always start with a fresh paymentId.
+    // Keep an uncertain order request until the server returns its payment ID.
     setParams({ product: product.id }, { replace: true });
+    let creating = false;
     try {
       // Recheck server permission immediately before opening the PG window.
       const result = localPreview ? { success: true, data: review }
@@ -90,6 +98,7 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
       if (!isCurrent()) return;
       const latest = result?.success === true ? result.data : undefined;
       if (!latest || (!latest.ready && latest.verifiedCheckout !== true)
+        || (latest.consentVersion ?? '') !== consentVersion
         || (latest.verifiedCheckout === true) !== (review.verifiedCheckout === true)) {
         throw new Error('Payment review access is unavailable');
       }
@@ -97,16 +106,23 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
       if (!isCurrent()) return;
       let order: PaymentTopUpOrderResponse | undefined;
       if (!localPreview && latest.verifiedCheckout === true) {
+        if (pendingOrder.current?.productId !== product.id || pendingOrder.current.consentVersion !== consentVersion) {
+          pendingOrder.current = { productId: product.id, consentVersion, requestId: crypto.randomUUID() };
+        }
+        creating = true;
         const { data: placed } = await createPaymentReviewTopUp({
-          body: { productId: product.id },
+          body: { ...pendingOrder.current, acceptedTerms: true },
           signal: controller.signal,
         });
         if (!isCurrent()) return;
         if (placed?.success !== true || !placed.data) throw new Error('결제 주문 생성에 실패했습니다.');
         order = placed.data;
+        pendingOrder.current = null;
+        creating = false;
       }
       const response = await requestPayment(createReviewPaymentRequest(
         product, customer, `${location.pathname}?product=${product.id}`, latest, order,
+        localPreview ? 'review-' : 'test-',
       ));
       if (!isCurrent()) return;
       if (order && !response?.code) setParams({ product: product.id, paymentId: order.paymentId }, { replace: true });
@@ -114,6 +130,10 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
       else setMessage('결제창을 닫았어요. 사용량은 충전되지 않았어요.');
     } catch {
       if (!isCurrent()) return;
+      if (creating) {
+        setMessage('주문을 확인하지 못했어요. 같은 요청으로 다시 시도해 주세요.');
+        return;
+      }
       // The SDK caches a rejected script-loading promise, so a retry needs a reload.
       setReloadRequired(true);
       setMessage('결제창을 열지 못했어요. 화면을 새로고침한 뒤 다시 확인해 주세요.');
@@ -179,11 +199,12 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
                 <div><dt>환불</dt><dd>미사용은 전액, 일부 사용은 남은 유료 사용량에 비례해 수수료 없이 환불해요. 환불은 결제에 사용한 카드의 원결제 취소로만 처리해요.</dd></div>
                 <div><dt>서비스 종료</dt><dd>남은 유료 사용량에 해당하는 금액을 자동 환불해요.</dd></div>
               </dl>
+              {consentVersion && <p className="payment-review__caption">이용약관 및 구매조건 버전 {consentVersion}</p>}
               <details>
                 <summary>구매조건 전체 보기</summary>
                 <div className="payment-review__policy"><ReactMarkdown remarkPlugins={[remarkGfm]}>{purchaseConditions}</ReactMarkdown></div>
               </details>
-              <nav aria-label="법률 문서"><Link to={localPreview ? `${PAYMENT_REVIEW_PREVIEW_PATH}/terms` : '/billing/terms'} target="_blank" rel="noopener noreferrer">이용약관 ↗</Link><Link to={localPreview ? `${PAYMENT_REVIEW_PREVIEW_PATH}/privacy` : '/billing/privacy'} target="_blank" rel="noopener noreferrer">개인정보처리방침 ↗</Link></nav>
+              <nav aria-label="법률 문서"><Link to={localPreview ? `${PAYMENT_REVIEW_PREVIEW_PATH}/terms` : review.verifiedCheckout ? '/billing/published' : '/billing/terms'} target="_blank" rel="noopener noreferrer">이용약관 ↗</Link><Link to={localPreview ? `${PAYMENT_REVIEW_PREVIEW_PATH}/privacy` : '/billing/privacy'} target="_blank" rel="noopener noreferrer">개인정보처리방침 ↗</Link></nav>
             </section>
           </section>
           <section className="payment-review__checkout" aria-labelledby="checkout-title">
@@ -198,12 +219,12 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
                 <label>이름<input name="fullName" autoComplete="name" required maxLength={40} /></label>
                 <label>이메일<input name="email" type="email" autoComplete="email" required maxLength={100} /></label>
                 <label>연락처<input name="phoneNumber" type="tel" autoComplete="tel" inputMode="tel" required pattern={'[0-9\\s\\-]{9,14}'} maxLength={14} placeholder="010-1234-5678" /></label>
-                <label className="payment-review__consent"><input type="checkbox" checked={confirmed} onChange={event => setConfirmedProduct(event.target.checked ? product.id : null)} /> <span>상품 내용과 사용기간·환불 조건을 확인했어요.</span></label>
+                <label className="payment-review__consent"><input type="checkbox" checked={confirmed} onChange={event => setConfirmedProduct(event.target.checked ? consentKey : null)} /> <span>{review.verifiedCheckout ? '이용약관과 구매조건을 읽고 결제에 동의해요.' : '상품 내용과 사용기간·환불 조건을 확인했어요.'}</span></label>
               </fieldset>
               <button className="payment-review__pay" disabled={opening || reloadRequired || !confirmed || !checkoutAvailable || awaitingConfirmation} type="submit">{opening ? '결제창 여는 중…' : '결제창 열기'}</button>
               {!checkoutAvailable && <p className="payment-review__status" role="status">결제 서비스를 준비하고 있어요.</p>}
               {resultMessage && <p className="payment-review__status" role="status" aria-live="polite">{resultMessage}</p>}
-              {awaitingConfirmation && !confirmation.isFetching && (
+              {verifyReturn && (awaitingConfirmation || closed) && !confirmation.isFetching && (
                 <button className="payment-review__reload" type="button" onClick={() => void confirmation.refetch()}>
                   결제 결과 다시 확인
                 </button>

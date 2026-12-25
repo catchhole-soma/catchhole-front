@@ -97,3 +97,8 @@
 .payment-review__history-expiry { display: block; margin-top: 4px; color: var(--ch-text-muted); line-height: 1.4; }
 .payment-review__history-expiry span { display: block; }
 .payment-review__history-table :is(th, td):last-child { text-align: right; font-variant-numeric: tabular-nums; }
+
+.payment-review__history-table td > .payment-review__reload { display: block; margin-left: auto; }
+.payment-review__refund { text-align: left; padding: 12px; }
+.payment-review__refund p { margin: 8px 0; }
+.payment-review__refund button + button { margin-left: 16px; }
