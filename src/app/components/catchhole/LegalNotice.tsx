@@ -26,7 +26,9 @@ export function LegalNoticePage() {
           </div>
           <div className="legal-document-markdown">
             <h1>{title}</h1>
-            <p>선택형 AI 사용량 충전권 도입을 준비하면서 구매·환불 조건과 결제에 필요한 개인정보 처리 내용을 안내합니다. 공고일 기준 일반 판매는 시작하지 않았습니다.</p>
+            <p>유료 충전권을 구매할 때는 <Link to="/billing/published">구매 시점의 유료 충전 약관·구매조건·개인정보처리방침</Link>을 별도로 확인해 주세요.</p>
+            <h2>2026년 12월 26일 공고 내용</h2>
+            <p>선택형 AI 사용량 충전권 도입을 준비하면서 구매·환불 조건과 결제에 필요한 개인정보 처리 내용을 안내합니다. 공고 게시 당시 일반 판매는 시작하지 않았습니다.</p>
             <nav className="legal-notice-links" aria-label="개정 전후 문서 전문">
               <strong>개정 전 · 2026년 8월 24일 시행</strong>
               <Link to={legalNoticePath + '/terms'}>개정 전 이용약관</Link>
@@ -87,7 +89,7 @@ function NoticeDialog({ storageKey }: { storageKey: string }) {
       onCancel={() => setVisible(false)}>
       <h2 id="legal-notice-title">{title}</h2>
       <p>시행일 {effectiveDate}</p>
-      <p>선택형 AI 사용량 충전권의 구매·환불 조건과 결제 관련 개인정보 처리 내용이 추가됩니다.</p>
+      <p>회원 약관과 개인정보처리방침에 충전권 구매·환불 조건과 결제 관련 개인정보 처리 내용이 추가됩니다. 유료 충전권 구매 시에는 별도 구매조건을 확인해 주세요.</p>
       <p>변경에 동의하지 않으면 시행일 전에 이용계약을 해지할 수 있습니다. 확인 버튼은 공지를 닫으며 약관 동의로 처리되지 않습니다.</p>
       <div>
         <a href={legalNoticePath} target="_blank" rel="noopener noreferrer">공고 전문 보기 (새 창)</a>

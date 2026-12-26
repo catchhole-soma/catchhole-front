@@ -23,7 +23,7 @@ export function LegalDocumentPage({ type }: LegalDocumentPageProps) {
     ? bundle?.termsOfService
     : bundle?.privacyPolicy;
 
-  return <DocumentView query={query} document={document} />;
+  return <DocumentView query={query} document={document} type={type} />;
 }
 
 export function PreviousLegalDocumentPage({ documentId }: { documentId: number }) {
@@ -31,7 +31,8 @@ export function PreviousLegalDocumentPage({ documentId }: { documentId: number }
   return <DocumentView query={query} document={query.data?.data} />;
 }
 
-function DocumentView({ query, document }: {
+function DocumentView({ query, document, type }: {
+  type?: LegalDocumentPageProps['type'];
   query: Pick<ReturnType<typeof useQuery>, 'isPending' | 'isError' | 'isFetching' | 'refetch'>;
   document?: LegalDocumentResponse;
 }) {
@@ -47,6 +48,7 @@ function DocumentView({ query, document }: {
       </header>
       <main className="legal-page__main">
         <Link className="legal-notice-entry" to={legalNoticePath}>이용약관 및 개인정보처리방침 개정 안내</Link>
+        {type && <p><Link className="legal-notice-entry" to={'/billing/published?document=' + type}>유료 충전 시 별도 적용되는 {type === 'terms' ? '이용약관·구매조건' : '개인정보처리방침'}</Link></p>}
         {query.isPending && (
           <div className="legal-document-state" role="status">
             <RefreshCw className="spin" size={22} />

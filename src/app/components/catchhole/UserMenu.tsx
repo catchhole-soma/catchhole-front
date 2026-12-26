@@ -12,7 +12,8 @@ import { usePaymentReviewAccess } from '../../hooks/usePaymentReviewAccess';
 
 export function UserMenu({ feedbackPromptAllowed = false }: { feedbackPromptAllowed?: boolean }) {
   const navigate = useAppNavigate();
-  const { allowed: paymentReviewAllowed, purchaseAllowed, pagePending } = usePaymentReviewAccess();
+  const { historyAllowed, purchaseAllowed, pagePending } = usePaymentReviewAccess();
+  const paymentReviewAllowed = historyAllowed || purchaseAllowed;
   const queryClient = useQueryClient();
   const reduceMotion = useReducedMotion();
   const logoutRequest = useMutation(logoutMutation());

@@ -3,6 +3,57 @@
   "children": [
     {
       "type": "frame",
+      "id": "paidTopup20261226signup",
+      "x": 136740,
+      "y": 5000,
+      "name": "Active / Paid topup / 회원가입 / desktop",
+      "context": "무료 시작과 선택형 결제 조건 안내",
+      "clip": true,
+      "width": 1440,
+      "height": 900,
+      "fill": {
+        "type": "image",
+        "enabled": true,
+        "url": "../docs/screens/paid-topup-signup.png",
+        "mode": "contain"
+      }
+    },
+    {
+      "type": "frame",
+      "id": "paidTopup20261226published",
+      "x": 138240,
+      "y": 5000,
+      "name": "Active / Paid topup / 유료 거래 개인정보처리방침 / desktop",
+      "context": "/billing/published?document=privacy · 비회원도 조회 가능",
+      "clip": true,
+      "width": 1440,
+      "height": 900,
+      "fill": {
+        "type": "image",
+        "enabled": true,
+        "url": "../docs/screens/paid-topup-published.png",
+        "mode": "contain"
+      }
+    },
+    {
+      "type": "frame",
+      "id": "paidTopup20261226billing",
+      "x": 139740,
+      "y": 5000,
+      "name": "Active / Paid topup / 충전권 결제 / desktop",
+      "context": "/billing · 상품과 게시 버전별 동의, 거래내역 환불 경로",
+      "clip": true,
+      "width": 1440,
+      "height": 900,
+      "fill": {
+        "type": "image",
+        "enabled": true,
+        "url": "../docs/screens/paid-topup-billing.png",
+        "mode": "contain"
+      }
+    },
+    {
+      "type": "frame",
       "id": "legalNotice20261226notice",
       "x": 132000,
       "y": 5000,
