@@ -34,7 +34,9 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
   const consentVersion = review.consentVersion ?? '';
   const consentKey = product.id + ':' + consentVersion;
   const confirmed = confirmedProduct === consentKey;
-  const checkoutAvailable = review.ready || (review.verifiedCheckout === true && Boolean(consentVersion));
+  const checkoutAvailable = review.verifiedCheckout
+    ? Boolean(consentVersion && review.terms && review.privacy && purchaseConditions)
+    : review.ready;
   const returned = params.has('paymentId') || params.has('code');
   const returnPaymentId = params.get('paymentId') ?? '';
   const verifyReturn = !localPreview && /^review-[0-9a-f]{32}$/.test(returnPaymentId);
@@ -109,6 +111,8 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
       if (!isCurrent()) return;
       const latest = result?.success === true ? result.data : undefined;
       if (!latest || (!latest.ready && latest.verifiedCheckout !== true)
+        || (latest.verifiedCheckout && (latest.terms !== review.terms || latest.privacy !== review.privacy
+          || latest.purchaseConditions !== purchaseConditions))
         || (latest.consentVersion ?? '') !== consentVersion
         || (latest.verifiedCheckout === true) !== (review.verifiedCheckout === true)) {
         throw new Error('Payment review access is unavailable');
@@ -172,7 +176,7 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
               </Link>
             )}
           </div>
-          <p>원고·설정집 분석부터 AI 대화까지, 모든 AI 기능에 함께 사용해요.</p>
+          <p>무료 사용량부터 쓰고 필요할 때만 충전해요. 원고·설정집 분석과 AI 대화에 함께 사용해요.</p>
         </div>
         <div className="payment-review__layout">
           <section aria-labelledby="product-title">
@@ -195,7 +199,7 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
               ))}
             </fieldset>
             <p className="payment-review__caption">회차당 5,000자(공백 포함) 기본 분석 기준의 예상 분량이에요. 원고 길이·쌓인 설정·이용 기능에 따라 실제 분량은 표시 범위보다 적거나 많을 수 있어요.</p>
-            <p className="payment-review__caption">부가세 포함 · 한 번만 결제 · 자동 재결제 없음</p>
+            <p className="payment-review__caption">부가세 포함 · 카드로 한 번만 결제 · 자동 재결제 없음</p>
             <section className="payment-review__conditions" aria-labelledby="conditions-title">
               <h2 id="conditions-title">구매 전에 확인해 주세요</h2>
               <dl>
@@ -207,15 +211,17 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
                   <dt>청약철회</dt>
                   <dd>계약내용을 받은 날부터 7일 이내에 청약철회할 수 있습니다. 충전 토큰이 그보다 늦게 지급된 경우에는 지급일부터 7일 이내에 청약철회할 수 있습니다.</dd>
                 </div>
-                <div><dt>환불</dt><dd>미사용은 전액, 일부 사용은 남은 유료 사용량에 비례해 수수료 없이 환불해요. 환불은 결제에 사용한 카드의 원결제 취소로만 처리해요.</dd></div>
+                <div><dt>환불</dt><dd>미사용은 전액, 일부 사용은 남은 유료 사용량에 비례해 수수료 없이 환불해요. 환불은 결제에 사용한 카드의 원결제 취소로만 처리해요. 요청일부터 3영업일 이내에 취소·환급 조치를 해요.</dd></div>
                 <div><dt>서비스 종료</dt><dd>남은 유료 사용량에 해당하는 금액을 자동 환불해요.</dd></div>
               </dl>
+              {review.verifiedCheckout && <p className="payment-review__caption">미성년자는 법정대리인의 동의가 필요해요.</p>}
+              {!localPreview && <p className="payment-review__caption">환불은 거래내역의 환불 정보에서 신청하거나 고객센터에 문의해 주세요.</p>}
               {consentVersion && <p className="payment-review__caption">이용약관 및 구매조건 버전 {consentVersion}</p>}
               <details>
                 <summary>구매조건 전체 보기</summary>
                 <div className="payment-review__policy"><ReactMarkdown remarkPlugins={[remarkGfm]}>{purchaseConditions}</ReactMarkdown></div>
               </details>
-              <nav aria-label="법률 문서"><Link to={localPreview ? `${PAYMENT_REVIEW_PREVIEW_PATH}/terms` : review.verifiedCheckout ? '/billing/published' : '/billing/terms'} target="_blank" rel="noopener noreferrer">이용약관 ↗</Link><Link to={localPreview ? `${PAYMENT_REVIEW_PREVIEW_PATH}/privacy` : '/billing/privacy'} target="_blank" rel="noopener noreferrer">개인정보처리방침 ↗</Link></nav>
+              <nav aria-label="법률 문서"><Link to={localPreview ? `${PAYMENT_REVIEW_PREVIEW_PATH}/terms` : review.verifiedCheckout ? '/billing/published?document=terms&version=' + encodeURIComponent(consentVersion) : '/billing/terms'} target="_blank" rel="noopener noreferrer">이용약관 ↗</Link><Link to={localPreview ? `${PAYMENT_REVIEW_PREVIEW_PATH}/privacy` : review.verifiedCheckout ? '/billing/published?document=privacy&version=' + encodeURIComponent(consentVersion) : '/billing/privacy'} target="_blank" rel="noopener noreferrer">개인정보처리방침 ↗</Link></nav>
             </section>
           </section>
           <section className="payment-review__checkout" aria-labelledby="checkout-title">
@@ -230,7 +236,7 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
                 <label>이름<input name="fullName" autoComplete="name" required maxLength={40} /></label>
                 <label>이메일<input name="email" type="email" autoComplete="email" required maxLength={100} /></label>
                 <label>연락처<input name="phoneNumber" type="tel" autoComplete="tel" inputMode="tel" required pattern={'[0-9\\s\\-]{9,14}'} maxLength={14} placeholder="010-1234-5678" /></label>
-                <label className="payment-review__consent"><input type="checkbox" checked={confirmed} onChange={event => setConfirmedProduct(event.target.checked ? consentKey : null)} /> <span>{review.verifiedCheckout ? '이용약관과 구매조건을 읽고 결제에 동의해요.' : '상품 내용과 사용기간·환불 조건을 확인했어요.'}</span></label>
+                <label className="payment-review__consent"><input type="checkbox" checked={confirmed} onChange={event => setConfirmedProduct(event.target.checked ? consentKey : null)} /> <span>{review.verifiedCheckout ? '유료 충전 이용약관과 구매조건을 읽고 개인정보처리방침을 확인했어요. 선택한 충전권의 1회 결제에 동의해요.' : '상품 내용과 사용기간·환불 조건을 확인했어요.'}</span></label>
               </fieldset>
               <button className="payment-review__pay" disabled={opening || reloadRequired || !confirmed || !checkoutAvailable || awaitingConfirmation} type="submit">{opening ? '결제창 여는 중…' : '결제창 열기'}</button>
               {!checkoutAvailable && <p className="payment-review__status" role="status">결제 서비스를 준비하고 있어요.</p>}

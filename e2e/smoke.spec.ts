@@ -2,9 +2,6 @@ import { routeProgressApi } from './analysis-progress-routes';
 import { clearAnalysisStartCheck } from './analysis-start-check';
 import { withEpisodeBatchSummaries } from './analysis-batch-summary';
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { acknowledgedLegalNotice } from './fixtures/acknowledged-legal-notice';
-
-test.beforeEach(acknowledgedLegalNotice(1));
 
 const TEST_WORK_ID = '00000000-0000-4000-8000-000000000001';
 const relationshipWorkspaceEnabled = process.env.VITE_RELATIONSHIP_WORKSPACE_ENABLED !== 'false';

@@ -1,7 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { acknowledgedLegalNotice } from './fixtures/acknowledged-legal-notice';
-
-test.beforeEach(acknowledgedLegalNotice(1));
 
 test('표지 삭제 초안을 취소하고 실패·충돌 후 최신 버전으로 다시 저장한다', async ({ page }) => {
   let work = { id: 'cover-work', title: '표지 작품', genre: '판타지', description: '소개',

@@ -23,8 +23,9 @@ export function usePaymentReviewAccess() {
   const allowed = access?.allowed === true;
   const page = usePaymentReviewPage(allowed, epoch);
   const review = page.data?.success ? page.data.data : undefined;
-  const purchaseAllowed = allowed && (review?.ready === true
-    || (access?.purchaseAllowed === true && review?.verifiedCheckout === true && Boolean(review.consentVersion)));
+  const purchaseAllowed = allowed && (review?.verifiedCheckout
+    ? access?.purchaseAllowed === true && Boolean(review.consentVersion && review.terms && review.privacy && review.purchaseConditions)
+    : review?.ready === true);
   return {
     allowed,
     review,

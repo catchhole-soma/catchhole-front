@@ -1,8 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { computedContrastRatio } from './contrast';
-import { acknowledgedLegalNotice } from './fixtures/acknowledged-legal-notice';
-
-test.beforeEach(acknowledgedLegalNotice(132));
 
 const member = {
   id: 132,

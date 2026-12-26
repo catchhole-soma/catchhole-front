@@ -1,8 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { acknowledgedLegalNotice } from './fixtures/acknowledged-legal-notice';
-
-test.beforeEach(acknowledgedLegalNotice(441));
 
 const pageData = {
   storeId: 'store-authorized', channelKey: 'channel-key-authorized', ready: true,
@@ -314,6 +311,9 @@ test('심사 계정은 실판매가 닫혀도 TEST 결제창을 다시 열 수 �
   await page.route('**/payment-reviews/access', route => route.fulfill({
     json: success({ allowed: true, historyAllowed: true, purchaseAllowed: false }),
   }));
+  await page.route('**/payment-reviews/page', route => route.fulfill({
+    json: success({ ...pageData, ready: true, verifiedCheckout: false, consentVersion: 'published-v1' }),
+  }));
   await page.goto('/works');
   await page.getByRole('button', { name: '사용자 메뉴 열기' }).click();
   await page.getByRole('menuitem', { name: '사용량 충전' }).click();
@@ -509,4 +509,46 @@ test('실결제창을 닫으면 미확정 주문을 다시 시도할 수 있고 
     }
   }
   expect(confirmations).toBe(4);
+});
+
+test('일반 회원 충전 및 게시본 연결', async ({ page }) => {
+  await setup(page);
+  const bundle = { ...pageData, ready: false, verifiedCheckout: true, consentVersion: 'v1' };
+  await page.route('**/payment-reviews/page', route => route.fulfill({ json: success(bundle) }));
+  await page.route('**/payment-reviews/terms', route => route.fulfill({ json: success(bundle) }));
+  await page.goto('/works');
+  await page.getByRole('button', { name: '사용자 메뉴 열기' }).click();
+  await page.getByRole('menuitem', { name: '사용량 충전' }).click();
+  await expect(page.getByRole('button', { name: '결제창 열기' })).toBeDisabled();
+  await expect(page.getByRole('checkbox')).toHaveAccessibleName(/1회 결제에 동의/);
+  for (const [name, doc] of [['이용약관', 'terms'], ['개인정보처리방침', 'privacy']]) {
+    const link = page.getByRole('link', { name: name + ' ↗' });
+    await expect(link).toHaveAttribute('href', '/billing/published?document=' + doc + '&version=v1');
+  }
+  await page.getByRole('checkbox').check();
+  await expect(page.getByRole('button', { name: '결제창 열기' })).toBeEnabled();
+});
+
+test('비회원은 유료 거래 개인정보처리방침만 직접 열고 변경된 버전은 차단한다', async ({ page }) => {
+  await page.route('**/payment-reviews/terms', route => route.fulfill({
+    json: success({ ...pageData, consentVersion: 'v2' }),
+  }));
+  await page.goto('/billing/published?document=privacy');
+  await expect(page.getByRole('heading', { name: /개인정보처리방침/ }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: '사용량 충전권 구매조건' })).toHaveCount(0);
+  await page.goto('/billing/published?document=privacy&version=v1');
+  await expect(page.getByRole('status')).toContainText('새로고침');
+});
+
+test('구매 권한이 없으면 페이지가 결제 가능으로 응답해도 거래내역만 연다', async ({ page }) => {
+  await setup(page);
+  await page.route('**/payment-reviews/access', route => route.fulfill({
+    json: success({ allowed: true, purchaseAllowed: false, historyAllowed: true }),
+  }));
+  await page.route('**/payment-reviews/page', route => route.fulfill({
+    json: success({ ...pageData, verifiedCheckout: true, consentVersion: 'v1' }),
+  }));
+  await page.goto('/billing');
+  await expect(page).toHaveURL(/\/billing\/history$/);
+  await expect(page.getByRole('button', { name: '결제창 열기' })).toHaveCount(0);
 });

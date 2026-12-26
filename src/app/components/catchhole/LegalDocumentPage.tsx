@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
-import { Link, useNavigate } from 'react-router';
-import { getCurrentLegalDocumentsOptions, getLegalDocumentOptions } from '../../api/generated/@tanstack/react-query.gen';
+import { useNavigate } from 'react-router';
+import { getCurrentLegalDocumentsOptions } from '../../api/generated/@tanstack/react-query.gen';
 import type { LegalDocumentResponse } from '../../api/generated/types.gen';
 import { LegalDocumentContent } from './LegalDocumentContent';
 import { ProductBrand } from './ui-v2/ProductBrand';
-import { legalNoticePath } from './LegalNotice';
 import './legal-documents.css';
 
 type LegalDocumentPageProps = {
@@ -23,18 +22,6 @@ export function LegalDocumentPage({ type }: LegalDocumentPageProps) {
     ? bundle?.termsOfService
     : bundle?.privacyPolicy;
 
-  return <DocumentView query={query} document={document} />;
-}
-
-export function PreviousLegalDocumentPage({ documentId }: { documentId: number }) {
-  const query = useQuery({ ...getLegalDocumentOptions({ path: { documentId } }), staleTime: Infinity });
-  return <DocumentView query={query} document={query.data?.data} />;
-}
-
-function DocumentView({ query, document }: {
-  query: Pick<ReturnType<typeof useQuery>, 'isPending' | 'isError' | 'isFetching' | 'refetch'>;
-  document?: LegalDocumentResponse;
-}) {
   const navigate = useNavigate();
   return (
     <div className="legal-page theme-v2">
@@ -46,7 +33,6 @@ function DocumentView({ query, document }: {
         </button>
       </header>
       <main className="legal-page__main">
-        <Link className="legal-notice-entry" to={legalNoticePath}>이용약관 및 개인정보처리방침 개정 안내</Link>
         {query.isPending && (
           <div className="legal-document-state" role="status">
             <RefreshCw className="spin" size={22} />

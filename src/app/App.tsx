@@ -23,8 +23,7 @@ import { NetworkError, toApiError } from './lib/api-errors';
 import { TermsModal } from './components/catchhole/TermsModal';
 import { usePublicModalNavigation } from './hooks/usePublicModalNavigation';
 import { AiTokenQuotaModal } from './components/catchhole/AiTokenQuotaModal';
-import { LegalNoticePage, legalNoticePath } from './components/catchhole/LegalNotice';
-import { LegalDocumentPage, PreviousLegalDocumentPage } from './components/catchhole/LegalDocumentPage';
+import { LegalDocumentPage } from './components/catchhole/LegalDocumentPage';
 import { AnalyticsPageView } from './components/analytics/AnalyticsPageView';
 import { FirstAnalysisCompletionReporter } from './components/analytics/FirstAnalysisCompletionReporter';
 import { AuthorizedPaymentReviewPage, AuthorizedPaymentReviewLegalPage, PaymentReviewRoute } from './components/catchhole/PaymentReviewRoute';
@@ -248,9 +247,9 @@ function AppRoutes({ location }: { location: ReturnType<typeof useLocation> }) {
       </Route>
       <Route path="/demo" element={<TrackedRoute><SInteractiveDemo /></TrackedRoute>} />
       <Route path="/billing/published" element={<PublishedPaidTerms />} />
-      <Route path={legalNoticePath} element={<LegalNoticePage />} />
-      <Route path={legalNoticePath + '/terms'} element={<PreviousLegalDocumentPage documentId={3} />} />
-      <Route path={legalNoticePath + '/privacy'} element={<PreviousLegalDocumentPage documentId={4} />} />
+      <Route path="/notices/2026-12-26" element={<Navigate to="/terms" replace />} />
+      <Route path="/notices/2026-12-26/terms" element={<Navigate to="/terms" replace />} />
+      <Route path="/notices/2026-12-26/privacy" element={<Navigate to="/privacy" replace />} />
       <Route path="/terms" element={<TrackedRoute><LegalDocumentPage type="terms" /></TrackedRoute>} />
       <Route path="/privacy" element={<TrackedRoute><LegalDocumentPage type="privacy" /></TrackedRoute>} />
       {LocalPaymentReviewPreview && <Route path={PAYMENT_REVIEW_PREVIEW_PATH} element={<Suspense fallback={null}><LocalPaymentReviewPreview /></Suspense>} />}
