@@ -1,6 +1,6 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
   AlertCircle,
   BookOpen,
@@ -15,6 +15,7 @@ import { useAppNavigate } from '../../hooks/useAppNavigate';
 import { useAppContext } from '../../context/AppContext';
 import { useWorks } from '../../hooks/useWorks';
 import type { Work } from '../../lib/worksApi';
+import { StatusToast } from './StatusToast';
 import { WorkCreateModal } from './WorkCreateModal';
 import { WorkDeleteModal } from './WorkDeleteModal';
 import { WorkCoverImage } from './WorkCoverImage';
@@ -135,6 +136,15 @@ function SkeletonCard() {
 
 export default function S0WorkPicker() {
   const navigate = useAppNavigate();
+  const location = useLocation();
+  const replace = useNavigate();
+  const [paymentNotice, setPaymentNotice] = React.useState(location.state?.paymentCredited === true);
+  const dismissPaymentNotice = React.useCallback(() => setPaymentNotice(false), []);
+  React.useEffect(() => {
+    if (location.state?.paymentCredited === true) {
+      replace(location, { replace: true, state: null });
+    }
+  }, [location, replace]);
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     selectedWork,
@@ -181,6 +191,9 @@ export default function S0WorkPicker() {
 
   return (
     <div className="work-picker-page theme-v2 workspace-v2">
+      {paymentNotice && (
+        <StatusToast success message="충전이 완료됐어요." onClose={dismissPaymentNotice} />
+      )}
       <WorkspaceTopbar onBrandClick={() => navigate('/works', 'dissolve')} />
 
       <main className="work-picker-main">

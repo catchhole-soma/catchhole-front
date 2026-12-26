@@ -133,46 +133,54 @@ test('거래내역에서 서버 잔액·충전·차감·소멸을 확인하고 �
   await expect(page.getByRole('button', { name: '차감 내역 더 보기' })).toHaveCount(0);
 });
 
-test('실결제 모드에서는 서버 주문으로 열고 승인 확인을 받은 뒤에만 충전을 알린다', async ({ page }) => {
-  await setup(page);
-  const paymentId = 'review-0123456789abcdef0123456789abcdef';
-  await page.route('**/payment-reviews/page', route => route.fulfill({
-    json: success({ ...pageData, ready: false, verifiedCheckout: true, consentVersion: "v1" }),
-  }));
-  await page.route('**/payment-reviews/top-ups', route => {
-    expect(route.request().postDataJSON()).toEqual({ productId: 'basic', requestId: expect.stringMatching(/^[a-f0-9-]{36}$/), consentVersion: 'v1', acceptedTerms: true });
-    return route.fulfill({ json: success({
+for (const immediate of [false, true]) {
+  test(`실결제 모드 (${immediate ? '즉시 확인' : '재확인'})에서는 서버 주문으로 열고 승인 확인을 받은 뒤에만 충전을 알린다`, async ({ page }) => {
+    await setup(page);
+    const paymentId = 'review-0123456789abcdef0123456789abcdef';
+    await page.route('**/payment-reviews/page', route => route.fulfill({
+      json: success({ ...pageData, ready: false, verifiedCheckout: true, consentVersion: "v1" }),
+    }));
+    await page.route('**/payment-reviews/top-ups', route => {
+      expect(route.request().postDataJSON()).toEqual({ productId: 'basic', requestId: expect.stringMatching(/^[a-f0-9-]{36}$/), consentVersion: 'v1', acceptedTerms: true });
+      return route.fulfill({ json: success({
+        paymentId, storeId: 'store-from-order', channelKey: 'channel-key-from-order',
+        orderName: '캐치홀 기본 충전권', amount: 2900,
+      }) });
+    });
+    let confirmations = 0;
+    await page.route(`**/payment-reviews/top-ups/${paymentId}/confirm`, route => {
+      expect(route.request().method()).toBe('POST');
+      const credited = ++confirmations > 1 || immediate;
+      return route.fulfill({ json: success({ credited, status: credited ? 'CREDITED' : 'PENDING' }) });
+    });
+    const requests: Record<string, unknown>[] = [];
+    await page.exposeFunction('recordCheckout', (request: Record<string, unknown>) => requests.push(request));
+    await page.addInitScript(() => {
+      Object.assign(window, { PortOne: { requestPayment: async (request: unknown) => {
+        await (window as unknown as { recordCheckout: (value: unknown) => Promise<void> }).recordCheckout(request);
+        return {};
+      } } });
+    });
+    await page.goto('/billing');
+    await fillBuyer(page);
+    await page.getByRole('button', { name: '결제창 열기' }).click();
+    if (!immediate) {
+      await expect(page).toHaveURL(new RegExp('/billing.*paymentId=' + paymentId));
+      await expect(page.getByText('아직 충전을 확인하지 못했어요.', { exact: false })).toBeVisible();
+      await expect(page.getByRole('button', { name: '결제창 열기' })).toBeDisabled();
+      await expect(page.getByText('충전이 완료됐어요.', { exact: true })).toHaveCount(0);
+      await page.getByRole('button', { name: '결제 결과 다시 확인' }).click();
+    }
+    await expect(page).toHaveURL(/\/works$/);
+    expect(confirmations).toBe(immediate ? 1 : 2);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({
       paymentId, storeId: 'store-from-order', channelKey: 'channel-key-from-order',
-      orderName: '캐치홀 기본 충전권', amount: 2900,
-    }) });
+      orderName: '캐치홀 기본 충전권', totalAmount: 2900, payMethod: 'CARD',
+    });
+    await expect(page.getByText('충전이 완료됐어요.', { exact: true })).toBeVisible();
   });
-  let confirmations = 0;
-  await page.route(`**/payment-reviews/top-ups/${paymentId}/confirm`, route => {
-    expect(route.request().method()).toBe('POST');
-    return route.fulfill({ json: success({ credited: ++confirmations > 1, status: confirmations > 1 ? 'CREDITED' : 'PENDING' }) });
-  });
-  const requests: Record<string, unknown>[] = [];
-  await page.exposeFunction('recordCheckout', (request: Record<string, unknown>) => requests.push(request));
-  await page.addInitScript(() => {
-    Object.assign(window, { PortOne: { requestPayment: async (request: unknown) => {
-      await (window as unknown as { recordCheckout: (value: unknown) => Promise<void> }).recordCheckout(request);
-      return {};
-    } } });
-  });
-  await page.goto('/billing');
-  await fillBuyer(page);
-  await page.getByRole('button', { name: '결제창 열기' }).click();
-  await expect(page.getByText('아직 충전을 확인하지 못했어요.', { exact: false })).toBeVisible();
-  expect(requests).toHaveLength(1);
-  expect(requests[0]).toMatchObject({
-    paymentId, storeId: 'store-from-order', channelKey: 'channel-key-from-order',
-    orderName: '캐치홀 기본 충전권', totalAmount: 2900, payMethod: 'CARD',
-  });
-  await expect(page.getByRole('button', { name: '결제창 열기' })).toBeDisabled();
-  await expect(page.getByText('충전이 완료됐어요.', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: '결제 결과 다시 확인' }).click();
-  await expect(page.getByText('충전이 완료됐어요.', { exact: true })).toBeVisible();
-});
+}
 
 test('거래내역 조회가 실패하면 잔액을 0으로 표시하지 않고 다시 시도할 수 있다', async ({ page }) => {
   await setup(page);
@@ -394,6 +402,25 @@ test('주문 응답을 받지 못한 경우 동일한 UUID로 재시도한다', 
   expect(requests[1]).toEqual(requests[0]);
 });
 
+for (const result of [
+  { status: 'CREDITED', credited: false },
+  { status: 'PENDING', credited: true },
+  { status: 'CREDITED', credited: 'true' },
+  null,
+]) {
+  test(`충전 확정이 없는 응답은 결제 화면에서 재확인한다 (${JSON.stringify(result)})`, async ({ page }) => {
+    await setup(page);
+    await page.route('**/payment-reviews/top-ups/*/confirm', route =>
+      result ? route.fulfill({ json: success(result) }) : route.abort());
+    await page.goto('/billing?paymentId=review-0123456789abcdef0123456789abcdef');
+    await expect(page.getByText(/아직 충전을 확인하지 못했어요/)).toBeVisible();
+    await expect(page).toHaveURL(/\/billing\?paymentId=/);
+    await fillBuyer(page);
+    await expect(page.getByRole('button', { name: '결제창 열기' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: '결제 결과 다시 확인' })).toBeVisible();
+  });
+}
+
 for (const status of ['CANCELLED', 'REVIEW'] as const) {
   test(`판매 중단 뒤 결제 복귀에서 ${status} 결과를 표시한다`, async ({ page }) => {
     await setup(page);
@@ -449,7 +476,11 @@ test('심사 채널로 전환된 뒤에도 LIVE 주문만 승인 상태를 조�
   await expect(page.getByText(/결제창을 닫았어요/)).toBeVisible();
   expect(confirmations).toHaveLength(0);
   await page.goto('/billing?paymentId=review-' + suffix);
+  await expect(page).toHaveURL(/\/works$/);
   await expect(page.getByText('충전이 완료됐어요.')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/billing\?paymentId=test-/);
+  await expect(page.getByText(/결제창을 닫았어요/)).toBeVisible();
   expect(confirmations).toHaveLength(1);
 });
 
@@ -467,6 +498,7 @@ test('실결제창을 닫으면 미확정 주문을 다시 시도할 수 있고 
   });
   for (const [index, message] of messages.entries()) {
     await page.goto('/billing?paymentId=review-0123456789abcdef0123456789abcdef&code=FAILURE_TYPE_CANCEL');
+    await expect(page).toHaveURL(index === 1 ? /\/works$/ : /\/billing\?paymentId=/);
     await expect(page.getByText(message, { exact: false })).toBeVisible();
     if (index === 0) {
       await fillBuyer(page);

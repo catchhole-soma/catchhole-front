@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, CreditCard, ReceiptText } from 'lucide-react';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { ProductBrand } from './ui-v2/ProductBrand';
@@ -11,11 +11,14 @@ import {
 } from '../../lib/payment-review';
 import type { PaymentReviewPageResponse, PaymentTopUpOrderResponse } from '../../api/generated/types.gen';
 import { confirmPaymentReviewTopUp, createPaymentReviewTopUp, getPaymentReviewPage } from '../../api/generated/sdk.gen';
+import { getMyAiTokenUsageQueryKey } from '../../api/generated/@tanstack/react-query.gen';
 import { privateImageSessionEpoch, usePrivateImageSession } from '../../lib/private-image-session';
 import './payment-review.css';
 
 export function PaymentReviewPage({ localPreview = false, review }: { localPreview?: boolean; review: PaymentReviewPageResponse }) {
   const location = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const epoch = usePrivateImageSession();
   const [params, setParams] = useSearchParams();
   const product = TOP_UP_PRODUCTS.find(item => item.id === params.get('product')) ?? TOP_UP_PRODUCTS[0];
@@ -52,11 +55,19 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
     refetchOnWindowFocus: false,
   });
   const status = confirmation.data?.status;
+  const credited = verifyReturn && confirmation.isSuccess && !confirmation.isFetching
+    && status === 'CREDITED' && confirmation.data?.credited === true;
+  useEffect(() => {
+    if (!credited || privateImageSessionEpoch() !== epoch) return;
+    void queryClient.invalidateQueries({ queryKey: getMyAiTokenUsageQueryKey() });
+    navigate('/works', { replace: true, state: { paymentCredited: true } });
+  }, [credited, epoch, navigate, queryClient]);
+
   const closed = status === 'PENDING' && isCheckoutClosed(params.get('code'), params.get('message'));
-  const awaitingConfirmation = verifyReturn && (confirmation.isFetching || !status || (status === 'PENDING' && !closed));
+  const awaitingConfirmation = verifyReturn && (confirmation.isFetching || !status || status === 'CREDITED' || (status === 'PENDING' && !closed));
   let resultMessage = message;
   if (verifyReturn) {
-    if (status === 'CREDITED' && confirmation.data?.credited) resultMessage = '충전이 완료됐어요.';
+    if (credited) resultMessage = '';
     else if (status === 'CANCELLED') resultMessage = '결제가 취소됐어요. 거래내역에서 확인해 주세요.';
     else if (status === 'REVIEW') resultMessage = '결제 확인이 필요해요. 고객센터에 문의해 주세요.';
     else if (confirmation.isFetching) resultMessage = '결제 승인과 토큰 충전을 확인하고 있어요.';
@@ -224,7 +235,7 @@ export function PaymentReviewPage({ localPreview = false, review }: { localPrevi
               <button className="payment-review__pay" disabled={opening || reloadRequired || !confirmed || !checkoutAvailable || awaitingConfirmation} type="submit">{opening ? '결제창 여는 중…' : '결제창 열기'}</button>
               {!checkoutAvailable && <p className="payment-review__status" role="status">결제 서비스를 준비하고 있어요.</p>}
               {resultMessage && <p className="payment-review__status" role="status" aria-live="polite">{resultMessage}</p>}
-              {verifyReturn && (awaitingConfirmation || closed) && !confirmation.isFetching && (
+              {verifyReturn && !credited && (awaitingConfirmation || closed) && !confirmation.isFetching && (
                 <button className="payment-review__reload" type="button" onClick={() => void confirmation.refetch()}>
                   결제 결과 다시 확인
                 </button>
