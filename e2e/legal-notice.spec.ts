@@ -32,7 +32,7 @@ test('공개 공고는 로그인 없이 개정 전후의 고정 원문으로 연
 
 test('작품 선택에서만 계정별 확인을 저장하고 시행 시각부터 자동 표시를 끝낸다', async ({ page }) => {
   let memberId = 1;
-  await page.clock.setFixedTime(new Date('2027-01-25T23:59:59+09:00'));
+  await page.clock.install({ time: new Date('2026-12-25T23:00:00+09:00') });
   await page.route('**/api/v1/**', route => route.fulfill({ json: {
     success: true, data: route.request().url().endsWith('/auth/me') ? { id: memberId } : [],
   } }));
@@ -42,17 +42,26 @@ test('작품 선택에서만 계정별 확인을 저장하고 시행 시각부�
   await expect(page.getByText('작품 선택', { exact: true })).toBeVisible();
   await expect(notice).toHaveCount(0);
   await page.goto('/works');
+  await expect(page.getByText('작품 선택', { exact: true })).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  await page.clock.pauseAt(new Date('2026-12-25T23:59:59+09:00'));
+  await page.clock.fastForward(1000);
   await expect(notice).toBeVisible();
   await expect(notice.getByRole('link')).toHaveAttribute('href', path);
   await expect(notice.getByRole('button')).toHaveText('확인');
   await notice.getByRole('button').click();
+  await page.clock.resume();
   await page.reload();
   await expect(page.getByText('작품 선택', { exact: true })).toBeVisible();
   await expect(notice).toHaveCount(0);
   memberId = 2;
   await page.reload();
   await expect(notice).toBeVisible();
-  await page.clock.setFixedTime(new Date('2027-01-26T00:00:00+09:00'));
+  await page.clock.pauseAt(new Date('2027-01-25T23:59:59+09:00'));
+  await expect(notice).toBeVisible();
+  await page.clock.fastForward(1000);
+  await expect(notice).toHaveCount(0);
+  await page.clock.resume();
   await page.reload();
   await expect(page.getByText('작품 선택', { exact: true })).toBeVisible();
   await expect(notice).toHaveCount(0);

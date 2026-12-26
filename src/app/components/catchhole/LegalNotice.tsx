@@ -97,10 +97,42 @@ function NoticeDialog({ storageKey }: { storageKey: string }) {
   );
 }
 
+const publishedAt = Date.parse('2026-12-26T00:00:00+09:00');
+const effectiveAt = Date.parse('2027-01-26T00:00:00+09:00');
+
+function isNoticeActive(now: number) {
+  return publishedAt <= now && now < effectiveAt;
+}
+
+function useNoticeWindow() {
+  const [active, setActive] = useState(() => isNoticeActive(Date.now()));
+  useEffect(() => {
+    let timer: number;
+    function refresh() {
+      window.clearTimeout(timer);
+      const now = Date.now();
+      setActive(isNoticeActive(now));
+      const next = now < publishedAt ? publishedAt : effectiveAt;
+      // 브라우저 타이머의 최대 지연 시간보다 긴 공고 기간은 나누어 예약한다.
+      if (now < next) timer = window.setTimeout(refresh, Math.min(next - now, 2 ** 31 - 1));
+    }
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('pageshow', refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('pageshow', refresh);
+    };
+  }, []);
+  return active;
+}
+
 export function MemberLegalNotice() {
+  const active = useNoticeWindow();
   const member = useQuery({ ...getMeOptions(), staleTime: 60_000, retry: false });
   const memberId = member.data?.data?.id;
-  if (!memberId || Date.now() >= Date.parse('2027-01-26T00:00:00+09:00')) return null;
+  if (!memberId || !active) return null;
   const storageKey = 'catchhole:notice:2026-12-26:' + memberId;
   return <NoticeDialog key={storageKey} storageKey={storageKey} />;
 }
