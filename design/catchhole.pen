@@ -3,6 +3,57 @@
   "children": [
     {
       "type": "frame",
+      "id": "legalNotice20261226notice",
+      "x": 132000,
+      "y": 5000,
+      "name": "Active / Legal / 공개 공고 / desktop",
+      "context": "/notices/2026-12-26 · 개정 전 문서 3·4와 개정 후 고정 원문 연결",
+      "clip": true,
+      "width": 1440,
+      "height": 900,
+      "fill": {
+        "type": "image",
+        "enabled": true,
+        "url": "../docs/screens/legal-notice-notice.png",
+        "mode": "contain"
+      }
+    },
+    {
+      "type": "frame",
+      "id": "legalNotice20261226signup",
+      "x": 133500,
+      "y": 5000,
+      "name": "Active / Legal / 회원가입 / desktop",
+      "context": "/signup · 약관·방침 개정 안내를 새 창에서 열며 가입 동의와 분리",
+      "clip": true,
+      "width": 1440,
+      "height": 900,
+      "fill": {
+        "type": "image",
+        "enabled": true,
+        "url": "../docs/screens/legal-notice-signup.png",
+        "mode": "contain"
+      }
+    },
+    {
+      "type": "frame",
+      "id": "legalNotice20261226member",
+      "x": 135000,
+      "y": 5000,
+      "name": "Active / Legal / 작품 선택 / desktop",
+      "context": "/works · 2026-12-26부터 2027-01-26 00:00 KST 전까지 회원별 확인 팝업",
+      "clip": true,
+      "width": 1440,
+      "height": 900,
+      "fill": {
+        "type": "image",
+        "enabled": true,
+        "url": "../docs/screens/legal-notice-member.png",
+        "mode": "contain"
+      }
+    },
+    {
+      "type": "frame",
       "id": "demoFinishGuideMobile20261012",
       "x": 130300,
       "y": 5000,

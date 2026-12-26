@@ -1,3 +1,4 @@
+import { legalNoticePath } from './LegalNotice';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -435,6 +436,7 @@ export default function SSignup() {
               에 동의하고{' '}
               <button type="button" onClick={() => openTerms('privacy')}>개인정보처리방침</button>
               을 확인했습니다.
+              <small><a className="legal-notice-entry" href={legalNoticePath} target="_blank" rel="noopener noreferrer">약관·방침 개정 안내 (새 창)</a></small>
               {legalDocumentsReady && (
                 <small>현재 문서 {legalDocuments?.termsOfService?.documentVersion}</small>
               )}

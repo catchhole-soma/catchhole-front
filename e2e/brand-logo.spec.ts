@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { acknowledgedLegalNotice } from './fixtures/acknowledged-legal-notice';
+
+test.beforeEach(acknowledgedLegalNotice(1));
 
 const logoPath = '/brand/catchhole-glossy-v1.png';
 const sharePath = '/brand/catchhole-share-v1.png';

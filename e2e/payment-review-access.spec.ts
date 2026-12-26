@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { acknowledgedLegalNotice } from './fixtures/acknowledged-legal-notice';
+
+test.beforeEach(acknowledgedLegalNotice(441));
 
 const pageData = {
   storeId: 'store-authorized', channelKey: 'channel-key-authorized', ready: true,

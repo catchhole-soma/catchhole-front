@@ -1,6 +1,9 @@
 import { familyExplorationFixture } from './family-exploration-fixture';
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
 import type { RelationshipCandidateResponse, RelationshipResponse } from '../src/app/api/generated/types.gen';
+import { acknowledgedLegalNotice } from './fixtures/acknowledged-legal-notice';
+
+test.beforeEach(acknowledgedLegalNotice(1));
 
 test.skip(process.env.VITE_RELATIONSHIP_WORKSPACE_ENABLED === 'false', '관계 화면을 명시적으로 비활성화한 실행에서는 건너뜁니다.');
 

@@ -1,4 +1,7 @@
 import { expect, test, type BrowserContext, type Route } from '@playwright/test';
+import { acknowledgedLegalNotice } from './fixtures/acknowledged-legal-notice';
+
+test.beforeEach(acknowledgedLegalNotice(1));
 
 test.skip(process.env.VITE_RELATIONSHIP_WORKSPACE_ENABLED !== 'false', 'VITE_RELATIONSHIP_WORKSPACE_ENABLED=false인 비공개 빌드만 검증합니다.');
 

@@ -1,7 +1,8 @@
+import { legalNoticePath } from './LegalNotice';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { CreditCard, LogOut, UserRoundX } from 'lucide-react';
+import { Bell, CreditCard, LogOut, UserRoundX } from 'lucide-react';
 import { useAppNavigate } from '../../hooks/useAppNavigate';
 import { getMeOptions, logoutMutation } from '../../api/generated/@tanstack/react-query.gen';
 import { clearAuthSession } from '../../lib/auth';
@@ -176,6 +177,9 @@ export function UserMenu({ feedbackPromptAllowed = false }: { feedbackPromptAllo
               >
                 <LogOut size={18} /> {logoutRequest.isPending ? '로그아웃 중...' : '로그아웃'}
               </button>
+              <a href={legalNoticePath} target="_blank" rel="noopener noreferrer" className="user-menu__item" role="menuitem">
+                <Bell size={18} /> 약관·방침 개정 안내
+              </a>
               <div className="user-menu__divider" role="separator" />
               <button
                 type="button"
