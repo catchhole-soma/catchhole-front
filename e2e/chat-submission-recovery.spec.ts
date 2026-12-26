@@ -1,8 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 import type { ChatMessageV1 } from '../src/app/api/generated/types.gen';
-import { acknowledgedLegalNotice } from './fixtures/acknowledged-legal-notice';
-
-test.beforeEach(acknowledgedLegalNotice(1));
 
 const workId = '11111111-1111-4111-8111-111111111111';
 const roomId = '22222222-2222-4222-8222-222222222222';

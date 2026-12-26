@@ -1,4 +1,3 @@
-import { MemberLegalNotice } from './LegalNotice';
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -192,7 +191,6 @@ export default function S0WorkPicker() {
 
   return (
     <div className="work-picker-page theme-v2 workspace-v2">
-      {!modal && !paymentNotice && <MemberLegalNotice />}
       {paymentNotice && (
         <StatusToast success message="충전이 완료됐어요." onClose={dismissPaymentNotice} />
       )}

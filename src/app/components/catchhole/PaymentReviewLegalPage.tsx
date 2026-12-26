@@ -39,8 +39,9 @@ export function PublishedPaidTerms() {
       <main className="legal-page__main">
         {terms?.consentVersion && terms.terms && terms.purchaseConditions && terms.privacy && (!version || version === terms.consentVersion) ? (
           <article className="legal-document">
-            <p>선택형 유료 충전 거래에 적용되는 문서입니다. 회원가입 시 확인하는 <Link to="/terms">회원 이용약관</Link>과 <Link to="/privacy">개인정보처리방침</Link>은 별도로 확인할 수 있습니다.</p>
-            <p>이용약관 및 구매조건 버전 {terms.consentVersion}</p>
+            <div className="legal-document__meta">
+              <span>{document === 'privacy' ? '개인정보처리방침' : '이용약관 및 구매조건'} 버전 {terms.consentVersion}</span>
+            </div>
             {document !== 'privacy' && <LegalDocumentMarkdown content={terms.terms} />}
             {document !== 'privacy' && <LegalDocumentMarkdown content={terms.purchaseConditions} />}
             {document !== 'terms' && <LegalDocumentMarkdown content={terms.privacy} />}

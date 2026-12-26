@@ -139,7 +139,6 @@ export function TermsModal({ onClose, initialTab = 'terms', initialSection, zInd
               <span>잠시 후 다시 확인해 주세요.</span>
             </div>
           )}
-          <a className="legal-notice-entry" href={'/billing/published?document=' + tab} target="_blank" rel="noopener noreferrer">유료 충전 시 별도 적용되는 {tab === 'terms' ? '이용약관·구매조건' : '개인정보처리방침'} (새 창)</a>
           {currentDocument && <LegalDocumentContent compact document={currentDocument} />}
         </div>
 

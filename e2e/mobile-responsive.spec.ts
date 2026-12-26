@@ -1,8 +1,5 @@
 import { routeProgressApi } from './analysis-progress-routes';
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { acknowledgedLegalNotice } from './fixtures/acknowledged-legal-notice';
-
-test.beforeEach(acknowledgedLegalNotice(1));
 
 const WORK_ID = '11111111-1111-4111-8111-111111111111';
 const EPISODE_ID = '22222222-2222-4222-8222-222222222222';

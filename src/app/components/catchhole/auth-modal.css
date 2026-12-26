@@ -244,3 +244,5 @@
 }
 .auth-verification-mail-help svg { flex-shrink: 0; margin-top: 2px; color: var(--ch-primary-ink); }
 .auth-verification-mail-help strong { font-weight: 700; }
+
+.paid-conditions-link { color: var(--ch-primary-ink); text-decoration: underline; }

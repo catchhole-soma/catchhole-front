@@ -1,4 +1,3 @@
-import { legalNoticePath } from './LegalNotice';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
@@ -351,7 +350,6 @@ export default function SLanding() {
           </div>
           <div className="landing-footer__links">
             <button type="button" onClick={() => navigate('/billing/published')}>선택형 유료 충전·환불 안내</button>
-            <button type="button" onClick={() => navigate(legalNoticePath)}>약관·방침 개정 안내</button>
             <button type="button" onClick={() => navigate('/privacy')}>개인정보 처리방침</button>
             <button type="button" onClick={() => navigate('/terms')}>이용약관</button>
             <span>© 2026 CatchHole</span>
