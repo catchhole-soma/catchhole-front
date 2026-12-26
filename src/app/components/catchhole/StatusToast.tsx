@@ -1,22 +1,23 @@
 import { useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Clock3 } from 'lucide-react';
+import { Check, Clock3 } from 'lucide-react';
 import { C } from './constants';
 
 interface Props {
-  feature: string | null;
+  message: string | null;
+  success?: boolean;
   onClose: () => void;
 }
 
-/** MVP 이후 기능을 목 화면으로 열지 않고 한 가지 안내 방식으로 표시한다. */
-export function ComingSoonToast({ feature, onClose }: Props) {
+export function StatusToast({ message, success = false, onClose }: Props) {
+  const Icon = success ? Check : Clock3;
   useEffect(() => {
-    if (!feature) return;
+    if (!message) return;
     const timeoutId = window.setTimeout(onClose, 2_500);
     return () => window.clearTimeout(timeoutId);
-  }, [feature, onClose]);
+  }, [message, onClose]);
 
-  if (!feature) return null;
+  if (!message) return null;
 
   return (
     <motion.div
@@ -32,8 +33,8 @@ export function ComingSoonToast({ feature, onClose }: Props) {
         color: C.t1, fontSize: 13, fontWeight: 600,
       }}
     >
-      <Clock3 size={15} color={C.primary} />
-      {feature} 기능은 업데이트 예정입니다.
+      <Icon size={15} color={C.primary} />
+      {message}
     </motion.div>
   );
 }

@@ -33,7 +33,7 @@ import { AnalysisList } from './AnalysisList';
 import { loadDemoCharacterState } from './character/demoCharacters';
 import { SettingBookWorkspace } from './SettingBookWorkspace';
 import { WorldSettingDatabase } from './worldsetting/WorldSettingDatabase';
-import { ComingSoonToast } from './ComingSoonToast';
+import { StatusToast } from './StatusToast';
 import { useWorks } from '../../hooks/useWorks';
 import { isDemoMode } from '../../lib/worksApi';
 import { getRelationshipMode, RELATIONSHIP_WORKSPACE_ENABLED, RELATIONSHIP_QUERY_KEYS } from '../../lib/relationship-feature';
@@ -1258,7 +1258,7 @@ export default function S1Dashboard() {
           />
         </div>
       )}
-      <ComingSoonToast feature={comingSoonFeature} onClose={closeComingSoon} />
+      <StatusToast message={comingSoonFeature ? comingSoonFeature + ' 기능은 업데이트 예정입니다.' : null} onClose={closeComingSoon} />
 
       <AnimatePresence>
       {replaceModalTarget && (
