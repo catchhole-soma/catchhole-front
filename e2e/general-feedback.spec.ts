@@ -1,4 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { acknowledgedLegalNotice } from './fixtures/acknowledged-legal-notice';
+
+test.beforeEach(acknowledgedLegalNotice(314));
 
 const MEMBER = {
   id: 314,
